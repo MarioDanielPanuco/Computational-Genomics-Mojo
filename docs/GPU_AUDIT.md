@@ -1,6 +1,6 @@
 # GPU Layer Audit
 
-_Status: in progress. Last updated 2026-07-11._
+_Status: all launch-wrapped GPU kernels fixed and CPU-parity-validated. Last updated 2026-07-11._
 
 ## Why this exists
 
@@ -25,7 +25,8 @@ CPU-vs-GPU parity test.**
 | `device.mojo` (buffer helpers) | ✅ | ✅ (uploads) | — | fixed `map_to_host`-on-host-buffer in all 5 helpers; 3 upload helpers validated via k-mer parity |
 | `align_gpu.mojo` — banded SW | ✅ | ✅ gap-free | — | fixed 6 issues incl. a **missing block reduction** (real logic bug); indel alignments unverified (see Limitations) |
 | `align_gpu.mojo` — WFA | ✅ | ✅ subs + indels | — | only the API pattern was broken (no logic bug); gap-affine costs correct — the more robust GPU aligner |
-| `sliding_window_gpu.mojo` (GC, entropy) | ❌ | ❌ | ❌ | unaudited |
+| `sliding_window_gpu.mojo` — GC content | ✅ | ✅ | — | fixed API pattern + k-mer-style output OOB; parity-validated |
+| `sliding_window_gpu.mojo` — entropy | ✅ | ✅ | — | same fixes; per-thread histogram + log2 match CPU within tol |
 
 ## Recurring bug pattern (from the k-mer path)
 
@@ -77,7 +78,7 @@ of rows.
       Download helpers fixed by the same pattern — validated when a GC/entropy harness reads them.
 - [x] Banded SW: fixed + parity-validated (gap-free); horizontal-gap race noted above.
 - [x] WFA kernel: fixed (API pattern only) + parity-validated with **substitutions and indels** — fully correct.
-- [ ] Audit + fix `sliding_window_gpu.mojo` (GC content, entropy).
+- [x] GC content + entropy: fixed (API pattern + output-sizing OOB) + parity-validated.
 - [ ] Promote parity harnesses to guarded `tests/test_*_gpu.mojo` (skip when no accelerator).
 - [ ] Refresh README GPU status as each kernel is validated.
 

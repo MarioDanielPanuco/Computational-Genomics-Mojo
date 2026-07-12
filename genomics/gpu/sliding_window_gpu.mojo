@@ -13,7 +13,7 @@ from std.math import ceildiv, log2
 from std.gpu import block_idx, thread_idx, block_dim, barrier
 from std.gpu.memory import AddressSpace
 from std.gpu.host import DeviceContext, DeviceBuffer
-from layout import TileTensor, TensorLayout, row_major, stack_allocation
+from layout import TileTensor, TensorLayout, Idx, row_major, stack_allocation
 from genomics.core.dna import BASES_PER_WORD, BASE_BITS, Base
 from genomics.gpu.device import GenomicsDevice
 
@@ -38,6 +38,10 @@ def gc_content_kernel[window: Int, LT: TensorLayout](
     Uses a shared-memory prefix-sum of per-base GC indicators for O(1) window queries.
     """
     comptime assert window >= 1, "window must be >= 1"
+    comptime assert packed.flat_rank == 1, "packed must be 1-D"
+    comptime assert lengths.flat_rank == 1, "lengths must be 1-D"
+    comptime assert offsets.flat_rank == 1, "offsets must be 1-D"
+    comptime assert out_gc.flat_rank == 1, "out_gc must be 1-D"
 
     var seq_idx = Int(block_idx.x)
     var seq_len = Int(rebind[Scalar[DType.int32]](lengths[seq_idx]))
@@ -65,7 +69,7 @@ def gc_content_kernel[window: Int, LT: TensorLayout](
         var b = (UInt64(w) >> shift) & 3
         # b == 1 (C) or b == 2 (G) → is_gc
         var is_gc = Int((b == 1 or b == 2))
-        prefix[pos + 1] = is_gc
+        prefix[pos + 1] = Int32(is_gc)
         pos += stride
 
     barrier()
@@ -84,7 +88,7 @@ def gc_content_kernel[window: Int, LT: TensorLayout](
     var inv_w = Float32(1.0) / Float32(window)
     while pos < n_out:
         var gc = rebind[Scalar[DType.int32]](prefix[pos + window]) - rebind[Scalar[DType.int32]](prefix[pos])
-        out_gc[word_off + pos] = rebind[out_gc.ElementType](Float32(gc) * inv_w)
+        out_gc[word_off * BASES_PER_WORD + pos] = rebind[out_gc.ElementType](Float32(gc) * inv_w)
         pos += stride
 
 
@@ -106,6 +110,10 @@ def entropy_kernel[window: Int, LT: TensorLayout](
     thread. For large windows, a sliding-histogram approach is more efficient.
     """
     comptime assert window >= 1, "window must be >= 1"
+    comptime assert packed.flat_rank == 1, "packed must be 1-D"
+    comptime assert lengths.flat_rank == 1, "lengths must be 1-D"
+    comptime assert offsets.flat_rank == 1, "offsets must be 1-D"
+    comptime assert out_entropy.flat_rank == 1, "out_entropy must be 1-D"
 
     var seq_idx = Int(block_idx.x)
     var seq_len = Int(rebind[Scalar[DType.int32]](lengths[seq_idx]))
@@ -141,7 +149,7 @@ def entropy_kernel[window: Int, LT: TensorLayout](
                     var p = Float32(freq[b]) * inv_total
                     h -= p * log2(p)
 
-        out_entropy[word_off + pos] = rebind[out_entropy.ElementType](h)
+        out_entropy[word_off * BASES_PER_WORD + pos] = rebind[out_entropy.ElementType](h)
         pos += stride
 
 
@@ -151,17 +159,19 @@ def entropy_kernel[window: Int, LT: TensorLayout](
 
 def launch_gc_content[window: Int](
     device: GenomicsDevice,
-    packed_buf: DeviceBuffer[DType.uint64],
-    lengths_buf: DeviceBuffer[DType.int32],
-    offsets_buf: DeviceBuffer[DType.int32],
+    mut packed_buf: DeviceBuffer[DType.uint64],
+    mut lengths_buf: DeviceBuffer[DType.int32],
+    mut offsets_buf: DeviceBuffer[DType.int32],
     n_seqs: Int,
     total_words: Int,
 ) raises -> DeviceBuffer[DType.float32]:
     """Launch GC content kernel. Returns output buffer of length total_words."""
-    var out_buf = device.ctx.enqueue_create_buffer[DType.float32](total_words)
+    var out_slots = total_words * BASES_PER_WORD
+    var out_buf = device.ctx.enqueue_create_buffer[DType.float32](out_slots)
     out_buf.enqueue_fill(0.0)
 
     var layout = row_major(Idx(total_words))
+    var out_layout = row_major(Idx(out_slots))
     var len_layout = row_major(Idx(n_seqs))
 
     comptime kernel = gc_content_kernel[window, type_of(layout)]
@@ -169,26 +179,28 @@ def launch_gc_content[window: Int](
         TileTensor(packed_buf, layout),
         TileTensor(lengths_buf, len_layout),
         TileTensor(offsets_buf, len_layout),
-        TileTensor(out_buf, layout),
+        TileTensor(out_buf, out_layout),
         grid_dim=n_seqs,
         block_dim=SW_BLOCK_SIZE,
     )
-    return out_buf
+    return out_buf^
 
 
 def launch_entropy[window: Int](
     device: GenomicsDevice,
-    packed_buf: DeviceBuffer[DType.uint64],
-    lengths_buf: DeviceBuffer[DType.int32],
-    offsets_buf: DeviceBuffer[DType.int32],
+    mut packed_buf: DeviceBuffer[DType.uint64],
+    mut lengths_buf: DeviceBuffer[DType.int32],
+    mut offsets_buf: DeviceBuffer[DType.int32],
     n_seqs: Int,
     total_words: Int,
 ) raises -> DeviceBuffer[DType.float32]:
     """Launch entropy kernel. Returns output buffer of length total_words."""
-    var out_buf = device.ctx.enqueue_create_buffer[DType.float32](total_words)
+    var out_slots = total_words * BASES_PER_WORD
+    var out_buf = device.ctx.enqueue_create_buffer[DType.float32](out_slots)
     out_buf.enqueue_fill(0.0)
 
     var layout = row_major(Idx(total_words))
+    var out_layout = row_major(Idx(out_slots))
     var len_layout = row_major(Idx(n_seqs))
 
     comptime kernel = entropy_kernel[window, type_of(layout)]
@@ -196,8 +208,8 @@ def launch_entropy[window: Int](
         TileTensor(packed_buf, layout),
         TileTensor(lengths_buf, len_layout),
         TileTensor(offsets_buf, len_layout),
-        TileTensor(out_buf, layout),
+        TileTensor(out_buf, out_layout),
         grid_dim=n_seqs,
         block_dim=SW_BLOCK_SIZE,
     )
-    return out_buf
+    return out_buf^
