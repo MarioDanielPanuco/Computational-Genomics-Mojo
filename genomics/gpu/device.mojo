@@ -70,14 +70,15 @@ struct GenomicsDevice(Movable):
         var n_words = len(batch.packed)
         var host_buf = self.ctx.enqueue_create_host_buffer[DType.uint64](n_words)
 
-        # Fill host buffer from batch
-        with host_buf.map_to_host() as mapped:
-            for i in range(n_words):
-                mapped[i] = batch.packed[i]
+        # Fill the host buffer directly — host buffers expose unsafe_ptr(), not
+        # map_to_host() (that is a DeviceBuffer method for reading results back).
+        var hp = host_buf.unsafe_ptr()
+        for i in range(n_words):
+            hp[i] = batch.packed[i]
 
         var dev_buf = self.ctx.enqueue_create_buffer[DType.uint64](n_words)
         self.ctx.enqueue_copy(dst_buf=dev_buf, src_buf=host_buf)
-        return dev_buf
+        return dev_buf^
 
     def upload_lengths(
         mut self,
@@ -86,12 +87,12 @@ struct GenomicsDevice(Movable):
         """Upload sequence lengths as Int32 to the GPU."""
         var n = batch.count
         var host_buf = self.ctx.enqueue_create_host_buffer[DType.int32](n)
-        with host_buf.map_to_host() as mapped:
-            for i in range(n):
-                mapped[i] = batch.lengths[i]
+        var hp = host_buf.unsafe_ptr()
+        for i in range(n):
+            hp[i] = Int32(batch.lengths[i])
         var dev_buf = self.ctx.enqueue_create_buffer[DType.int32](n)
         self.ctx.enqueue_copy(dst_buf=dev_buf, src_buf=host_buf)
-        return dev_buf
+        return dev_buf^
 
     def upload_offsets(
         mut self,
@@ -100,12 +101,12 @@ struct GenomicsDevice(Movable):
         """Upload word offsets as Int32 to the GPU."""
         var n = batch.count
         var host_buf = self.ctx.enqueue_create_host_buffer[DType.int32](n)
-        with host_buf.map_to_host() as mapped:
-            for i in range(n):
-                mapped[i] = batch.offsets[i]
+        var hp = host_buf.unsafe_ptr()
+        for i in range(n):
+            hp[i] = Int32(batch.offsets[i])
         var dev_buf = self.ctx.enqueue_create_buffer[DType.int32](n)
         self.ctx.enqueue_copy(dst_buf=dev_buf, src_buf=host_buf)
-        return dev_buf
+        return dev_buf^
 
     def download_float32(
         mut self,
@@ -117,10 +118,10 @@ struct GenomicsDevice(Movable):
         self.ctx.enqueue_copy(dst_buf=host_buf, src_buf=dev_buf)
         self.ctx.synchronize()
         var result = List[Float32](capacity=count)
-        with host_buf.map_to_host() as mapped:
-            for i in range(count):
-                result.append(Float32(mapped[i]))
-        return result
+        var hp = host_buf.unsafe_ptr()
+        for i in range(count):
+            result.append(hp[i])
+        return result^
 
     def download_uint64(
         mut self,
@@ -132,7 +133,7 @@ struct GenomicsDevice(Movable):
         self.ctx.enqueue_copy(dst_buf=host_buf, src_buf=dev_buf)
         self.ctx.synchronize()
         var result = List[UInt64](capacity=count)
-        with host_buf.map_to_host() as mapped:
-            for i in range(count):
-                result.append(UInt64(mapped[i]))
-        return result
+        var hp = host_buf.unsafe_ptr()
+        for i in range(count):
+            result.append(hp[i])
+        return result^

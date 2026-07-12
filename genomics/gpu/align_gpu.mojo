@@ -17,7 +17,7 @@ from std.math import min, max, ceildiv
 from std.gpu import block_idx, thread_idx, block_dim, barrier
 from std.gpu.memory import AddressSpace
 from std.gpu.host import DeviceContext, DeviceBuffer
-from layout import TileTensor, TensorLayout, row_major, stack_allocation
+from layout import TileTensor, TensorLayout, Idx, row_major, stack_allocation
 from genomics.gpu.device import GenomicsDevice
 
 
@@ -43,14 +43,17 @@ comptime WFA_BLOCK_SIZE: Int = 128
 # ===----------------------------------------------------------------------=== #
 
 @always_inline
-def _decode_base(
-    packed_ptr: UnsafePointer[UInt64, MutAnyOrigin],
+def _decode_base[LT: TensorLayout](
+    packed: TileTensor[DType.uint64, LT, MutAnyOrigin],
+    word_off: Int,
     pos: Int,
 ) -> UInt8:
+    comptime assert packed.flat_rank == 1, "packed must be 1-D"
     var word_idx = pos // 32
     var bit_pos = pos % 32
     var shift = UInt64(62 - bit_pos * 2)
-    return UInt8((packed_ptr[word_idx] >> shift) & 3)
+    var w = rebind[Scalar[DType.uint64]](packed[word_off + word_idx])
+    return UInt8((w >> shift) & 3)
 
 
 # ===----------------------------------------------------------------------=== #
@@ -75,6 +78,11 @@ def banded_sw_kernel[band: Int, LT: TensorLayout](
     out_scores[pair_idx] = best Smith-Waterman score within the band.
     """
     comptime assert band >= 1, "band must be >= 1"
+    comptime assert q_lengths.flat_rank == 1, "q_lengths must be 1-D"
+    comptime assert r_lengths.flat_rank == 1, "r_lengths must be 1-D"
+    comptime assert q_offsets.flat_rank == 1, "q_offsets must be 1-D"
+    comptime assert r_offsets.flat_rank == 1, "r_offsets must be 1-D"
+    comptime assert out_scores.flat_rank == 1, "out_scores must be 1-D"
     comptime WIDTH = 2 * band + 1
 
     var pair_idx = Int(block_idx.x)
@@ -87,8 +95,7 @@ def banded_sw_kernel[band: Int, LT: TensorLayout](
 
     # Allocate 3 shared rows for ring-buffer DP (row indices 0/1/2 mod 3)
     var H = stack_allocation[DType.int16,
-        address_space=AddressSpace.SHARED](row_major[3, WIDTH]())
-    H.fill(0)
+        address_space=AddressSpace.SHARED](row_major[3, WIDTH]()).fill(0)
     barrier()
 
     var best_score: Int32 = 0
@@ -110,8 +117,8 @@ def banded_sw_kernel[band: Int, LT: TensorLayout](
         while j < WIDTH:
             var ri = qi - band + j
             if ri >= 0 and ri < rlen:
-                var q_base = _decode_base(queries.unsafe_ptr() + q_off, qi)
-                var r_base = _decode_base(refs.unsafe_ptr() + r_off, ri)
+                var q_base = _decode_base(queries, q_off, qi)
+                var r_base = _decode_base(refs, r_off, ri)
                 var sub = MATCH if q_base == r_base else MISMATCH
 
                 # Diagonal predecessor: (qi-1, ri-1) → row prev_row, col j
@@ -132,9 +139,19 @@ def banded_sw_kernel[band: Int, LT: TensorLayout](
 
         barrier()
 
-    # Thread 0 writes the result
+    # best_score is thread-local (each thread owns a strided subset of the band),
+    # so reduce the per-thread maxima across the block before writing.
+    var block_best = stack_allocation[DType.int32,
+        address_space=AddressSpace.SHARED](row_major[ALIGN_BLOCK_SIZE]())
+    block_best[tid] = rebind[block_best.ElementType](best_score)
+    barrier()
     if tid == 0:
-        out_scores[pair_idx] = rebind[out_scores.ElementType](best_score)
+        var m: Int32 = 0
+        for t in range(Int(block_dim.x)):
+            var v = rebind[Scalar[DType.int32]](block_best[t])
+            if v > m:
+                m = v
+        out_scores[pair_idx] = rebind[out_scores.ElementType](m)
 
 
 # ===----------------------------------------------------------------------=== #
@@ -459,12 +476,12 @@ def wfa_affine_kernel[
 
 def launch_banded_sw[band: Int](
     device: GenomicsDevice,
-    queries_buf: DeviceBuffer[DType.uint64],
-    refs_buf: DeviceBuffer[DType.uint64],
-    q_lengths_buf: DeviceBuffer[DType.int32],
-    r_lengths_buf: DeviceBuffer[DType.int32],
-    q_offsets_buf: DeviceBuffer[DType.int32],
-    r_offsets_buf: DeviceBuffer[DType.int32],
+    mut queries_buf: DeviceBuffer[DType.uint64],
+    mut refs_buf: DeviceBuffer[DType.uint64],
+    mut q_lengths_buf: DeviceBuffer[DType.int32],
+    mut r_lengths_buf: DeviceBuffer[DType.int32],
+    mut q_offsets_buf: DeviceBuffer[DType.int32],
+    mut r_offsets_buf: DeviceBuffer[DType.int32],
     n_pairs: Int,
     total_words: Int,
 ) raises -> DeviceBuffer[DType.int32]:
@@ -490,7 +507,7 @@ def launch_banded_sw[band: Int](
         grid_dim=n_pairs,
         block_dim=ALIGN_BLOCK_SIZE,
     )
-    return scores_buf
+    return scores_buf^
 
 
 def launch_wfa_affine[

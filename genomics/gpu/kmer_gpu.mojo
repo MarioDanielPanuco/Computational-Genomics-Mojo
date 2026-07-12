@@ -15,7 +15,7 @@ Output: out_kmers[seq_offset + pos] = canonical k-mer hash for position pos.
 from std.math import ceildiv
 from std.gpu import global_idx, block_idx, thread_idx, block_dim, barrier
 from std.gpu.host import DeviceContext, DeviceBuffer
-from layout import TileTensor, TensorLayout, row_major
+from layout import TileTensor, TensorLayout, Idx, row_major
 from genomics.core.dna import (
     BASES_PER_WORD, BASE_BITS, complement_word, reverse_2bit_pairs,
 )
@@ -106,6 +106,12 @@ def kmer_extract_kernel[k: Int, LT: TensorLayout](
     out_valid[seq_word_offset + p] = 1 if no N in window, else 0.
     """
     comptime assert k >= 1 and k <= 32, "k must be in [1, 32]"
+    comptime assert packed.flat_rank == 1, "packed must be 1-D"
+    comptime assert nmasks.flat_rank == 1, "nmasks must be 1-D"
+    comptime assert lengths.flat_rank == 1, "lengths must be 1-D"
+    comptime assert offsets.flat_rank == 1, "offsets must be 1-D"
+    comptime assert out_kmers.flat_rank == 1, "out_kmers must be 1-D"
+    comptime assert out_valid.flat_rank == 1, "out_valid must be 1-D"
 
     var seq_idx = Int(block_idx.x)
     var seq_len = Int(rebind[Scalar[DType.int32]](lengths[seq_idx]))
@@ -149,8 +155,11 @@ def kmer_extract_kernel[k: Int, LT: TensorLayout](
         var canonical_bits = _canonical_kmer_bits[k](bits)
         var hashed = _murmurhash3_mix(canonical_bits)
 
-        out_kmers[word_off + pos] = rebind[out_kmers.ElementType](hashed)
-        out_valid[word_off + pos] = rebind[out_valid.ElementType](UInt8(0 if has_n else 1))
+        # Output is one slot per base position. Sequences are packed
+        # word-aligned, so sequence i's positions start at word_off * 32.
+        var out_idx = word_off * BASES_PER_WORD + pos
+        out_kmers[out_idx] = rebind[out_kmers.ElementType](hashed)
+        out_valid[out_idx] = rebind[out_valid.ElementType](UInt8(0 if has_n else 1))
 
         pos += stride
 
@@ -161,28 +170,34 @@ def kmer_extract_kernel[k: Int, LT: TensorLayout](
 
 def launch_kmer_extract[k: Int](
     device: GenomicsDevice,
-    packed_buf: DeviceBuffer[DType.uint64],
-    nmask_buf: DeviceBuffer[DType.uint64],
-    lengths_buf: DeviceBuffer[DType.int32],
-    offsets_buf: DeviceBuffer[DType.int32],
+    mut packed_buf: DeviceBuffer[DType.uint64],
+    mut nmask_buf: DeviceBuffer[DType.uint64],
+    mut lengths_buf: DeviceBuffer[DType.int32],
+    mut offsets_buf: DeviceBuffer[DType.int32],
+    mut out_kmers: DeviceBuffer[DType.uint64],
+    mut out_valid: DeviceBuffer[DType.uint8],
     n_seqs: Int,
     total_words: Int,
-) raises -> (DeviceBuffer[DType.uint64], DeviceBuffer[DType.uint8]):
-    """Allocate output buffers and launch the k-mer extraction kernel.
+) raises:
+    """Launch the k-mer extraction kernel, filling caller-allocated outputs.
 
-    Returns (out_kmers_buf, out_valid_buf), each of length total_words
-    (positions beyond n_kmers for a sequence are left uninitialized).
+    out_kmers and out_valid must each have length total_words * BASES_PER_WORD
+    (one slot per base position). Sequence i's hashes occupy
+    [offsets[i] * BASES_PER_WORD ..+ n_kmers_i); the tail up to the next word
+    boundary keeps the fill value. (Returning DeviceBuffers in a tuple is not
+    supported by the current MAX API, so outputs are passed in.)
     """
-    var out_kmers = device.ctx.enqueue_create_buffer[DType.uint64](total_words)
-    var out_valid = device.ctx.enqueue_create_buffer[DType.uint8](total_words)
+    # One output slot per base position, matching the word-aligned packing.
+    var out_slots = total_words * BASES_PER_WORD
     out_kmers.enqueue_fill(0)
     out_valid.enqueue_fill(0)
 
     var layout = row_major(Idx(total_words))
+    var out_layout = row_major(Idx(out_slots))
     var packed_t = TileTensor(packed_buf, layout)
     var nmask_t = TileTensor(nmask_buf, layout)
-    var out_k_t = TileTensor(out_kmers, layout)
-    var out_v_t = TileTensor(out_valid, layout)
+    var out_k_t = TileTensor(out_kmers, out_layout)
+    var out_v_t = TileTensor(out_valid, out_layout)
 
     var len_layout = row_major(Idx(n_seqs))
     var lengths_t = TileTensor(lengths_buf, len_layout)
@@ -194,5 +209,3 @@ def launch_kmer_extract[k: Int](
         grid_dim=n_seqs,
         block_dim=KMER_BLOCK_SIZE,
     )
-
-    return (out_kmers, out_valid)
