@@ -216,8 +216,8 @@ def wavefront_align_kernel[LT: TensorLayout](
                 var col = row - d
                 # Extend along matching bases
                 while row < qlen and col >= 0 and col < rlen:
-                    var qb = _decode_base(queries.unsafe_ptr() + q_off, row)
-                    var rb = _decode_base(refs.unsafe_ptr() + r_off, col)
+                    var qb = _decode_base(queries, q_off, row)
+                    var rb = _decode_base(refs, r_off, col)
                     if qb != rb:
                         break
                     row += 1
@@ -303,6 +303,11 @@ def wfa_affine_kernel[
     """
     comptime assert max_error >= 1, "max_error must be >= 1"
     comptime assert e >= 1, "gap extend cost must be >= 1"
+    comptime assert q_lengths.flat_rank == 1, "q_lengths must be 1-D"
+    comptime assert r_lengths.flat_rank == 1, "r_lengths must be 1-D"
+    comptime assert q_offsets.flat_rank == 1, "q_offsets must be 1-D"
+    comptime assert r_offsets.flat_rank == 1, "r_offsets must be 1-D"
+    comptime assert out_scores.flat_rank == 1, "out_scores must be 1-D"
     comptime MAX_DIAGS = 2 * max_error + 1
     # M needs history back max(x, o+e) steps; +1 for circular buffer
     comptime M_HIST_SIZE = (x if x > o + e else o + e) + 1
@@ -359,7 +364,7 @@ def wfa_affine_kernel[
         var row = Int(rebind[Scalar[DType.int32]](M_sh[0 * MAX_DIAGS + max_error]))
         var col = row  # diagonal 0 → col == row
         while row < qlen and col >= 0 and col < rlen:
-            if _decode_base(queries.unsafe_ptr() + q_off, row) != _decode_base(refs.unsafe_ptr() + r_off, col):
+            if _decode_base(queries, q_off, row) != _decode_base(refs, r_off, col):
                 break
             row += 1
             col += 1
@@ -449,7 +454,7 @@ def wfa_affine_kernel[
             if row != WFA_NEG and row >= 0:
                 var col = row - d
                 while row < qlen and col >= 0 and col < rlen:
-                    if _decode_base(queries.unsafe_ptr() + q_off, row) != _decode_base(refs.unsafe_ptr() + r_off, col):
+                    if _decode_base(queries, q_off, row) != _decode_base(refs, r_off, col):
                         break
                     row += 1
                     col += 1
@@ -517,12 +522,12 @@ def launch_wfa_affine[
     e: Int,
 ](
     device: GenomicsDevice,
-    queries_buf: DeviceBuffer[DType.uint64],
-    refs_buf: DeviceBuffer[DType.uint64],
-    q_lengths_buf: DeviceBuffer[DType.int32],
-    r_lengths_buf: DeviceBuffer[DType.int32],
-    q_offsets_buf: DeviceBuffer[DType.int32],
-    r_offsets_buf: DeviceBuffer[DType.int32],
+    mut queries_buf: DeviceBuffer[DType.uint64],
+    mut refs_buf: DeviceBuffer[DType.uint64],
+    mut q_lengths_buf: DeviceBuffer[DType.int32],
+    mut r_lengths_buf: DeviceBuffer[DType.int32],
+    mut q_offsets_buf: DeviceBuffer[DType.int32],
+    mut r_offsets_buf: DeviceBuffer[DType.int32],
     n_pairs: Int,
     total_words: Int,
 ) raises -> DeviceBuffer[DType.int32]:
@@ -549,4 +554,4 @@ def launch_wfa_affine[
         grid_dim=n_pairs,
         block_dim=WFA_BLOCK_SIZE,
     )
-    return scores_buf
+    return scores_buf^
