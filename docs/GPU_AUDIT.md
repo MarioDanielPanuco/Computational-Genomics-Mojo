@@ -79,11 +79,17 @@ of rows.
 - [x] Banded SW: fixed + parity-validated (gap-free); horizontal-gap race noted above.
 - [x] WFA kernel: fixed (API pattern only) + parity-validated with **substitutions and indels** — fully correct.
 - [x] GC content + entropy: fixed (API pattern + output-sizing OOB) + parity-validated.
-- [ ] Promote parity harnesses to guarded `tests/test_*_gpu.mojo` (skip when no accelerator).
+- [x] Promoted parity harnesses to guarded `tests/test_gpu_parity.mojo` (runs on a GPU,
+      compile-skips on CI); wired into `pixi run test`.
 - [ ] Refresh README GPU status as each kernel is validated.
 
-## Running the harness
+## Running the tests
+
+Parity tests live in `tests/test_gpu_parity.mojo`, guarded by `has_accelerator()`:
 
 ```sh
-LD_LIBRARY_PATH=/usr/lib/wsl/lib pixi run mojo run gpu_parity_kmer.mojo
+# on a GPU box (expose the WSL driver so MAX sees the device):
+LD_LIBRARY_PATH=/usr/lib/wsl/lib pixi run test-gpu
+# on CPU-only (e.g. CI): compiles and skips
+pixi run test-gpu
 ```

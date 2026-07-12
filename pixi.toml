@@ -16,7 +16,8 @@ test-alignment  = "mojo run tests/test_alignment.mojo"
 test-sliding    = "mojo run tests/test_sliding_window.mojo"
 test-real-data  = "mojo run tests/test_real_data.mojo"
 test-minimizer  = "mojo run tests/test_minimizer.mojo"
-test            = { depends-on = ["test-dna", "test-sequence", "test-kmer", "test-alignment", "test-sliding", "test-real-data", "test-minimizer"] }
+test-gpu        = "mojo run tests/test_gpu_parity.mojo"  # runs only with an accelerator; else compile-skips
+test            = { depends-on = ["test-dna", "test-sequence", "test-kmer", "test-alignment", "test-sliding", "test-real-data", "test-minimizer", "test-gpu"] }
 bench-kmer   = "mojo run benchmarks/bench_kmer.mojo"
 bench-align  = "mojo run benchmarks/bench_alignment.mojo"
 bench-memory = "mojo run benchmarks/bench_memory.mojo"

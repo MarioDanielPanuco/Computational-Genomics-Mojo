@@ -120,8 +120,9 @@ kernels are **CPU-parity-validated** via standalone harnesses on a real accelera
 - **GPU kernels are validated but not yet in CI.** All launch-wrapped kernels are now
   CPU-parity-validated on an RTX 5080 (`docs/GPU_AUDIT.md`); the k-mer path shows ~80× kernel-only
   speedup over the single-thread CPU reference. They are correctness-first, not perf-tuned, and
-  GitHub's CPU-only runners can't exercise them — the parity harnesses (`gpu_parity_*.mojo`) are
-  pending promotion into guarded `tests/test_*_gpu.mojo`.
+  GitHub's CPU-only runners can't exercise them — the parity tests in `tests/test_gpu_parity.mojo`
+  are guarded by `has_accelerator()`, so they run on a GPU box and compile-skip in CI
+  (`pixi run test-gpu`).
 - **Banded Smith-Waterman on GPU is correct for substitutions only.** Its row-parallel scheme has
   an intra-row horizontal-gap race, so indel-heavy alignments can be undercounted; a correct fix
   processes anti-diagonals. The WFA kernel handles indels correctly and is the robust GPU aligner.
