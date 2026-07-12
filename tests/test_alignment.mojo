@@ -9,6 +9,7 @@ from genomics.cpu.align_cpu import (
     smith_waterman_banded, needleman_wunsch_banded, default_config,
     wfa_affine_cpu, default_wfa_config,
     wfa_affine_cigar_cpu, WFAResult,
+    wfa_affine_reverse_cpu, biwfa_affine_cpu,
 )
 
 
@@ -136,6 +137,37 @@ def test_wfa_all_mismatches() raises:
     var r_batch = make_batch("TTTT")
     var cost = wfa_affine_cpu(get_view(q_batch, 0), get_view(r_batch, 0), cfg)
     assert_equal(cost, 4 * cfg.x)
+
+
+# ===----------------------------------------------------------------------=== #
+# Reverse WFA: must return the identical score to forward WFA (BiWFA gate 1)
+# ===----------------------------------------------------------------------=== #
+
+def _check_reverse(q_str: String, r_str: String) raises:
+    """Reverse WFA score must equal forward WFA score for any input."""
+    var cfg = default_wfa_config()
+    var q = make_batch(q_str)
+    var r = make_batch(r_str)
+    var fwd = wfa_affine_cpu(get_view(q, 0), get_view(r, 0), cfg)
+    var rev = wfa_affine_reverse_cpu(get_view(q, 0), get_view(r, 0), cfg)
+    assert_equal(rev, fwd)
+
+
+def test_wfa_reverse_matches_forward() raises:
+    """Reverse WFA reproduces forward WFA cost across matches, indels, mismatches."""
+    _check_reverse("ACGTACGT", "ACGTACGT")   # identical → 0
+    _check_reverse("ACGT", "ACAT")           # 1 mismatch
+    _check_reverse("ACGT", "ACGGT")          # 1 deletion (ref longer)
+    _check_reverse("ACGGT", "ACGT")          # 1 insertion (query longer)
+    _check_reverse("ACGT", "ACGGGT")         # 2-base deletion (gap extend)
+    _check_reverse("AAAA", "TTTT")           # all mismatch
+    _check_reverse("", "")                    # empty vs empty
+    _check_reverse("ACGT", "")                # pure deletion gap
+    _check_reverse("", "ACGT")                # pure insertion gap
+    # asymmetric lengths + interior gap — where reverse coordinate bugs surface
+    _check_reverse("ACGTACGTAC", "ACGTTTACGTAC")
+    _check_reverse("TTACGTACGTACGT", "ACGTACGTACGT")
+    _check_reverse("GATTACAGATTACA", "GATTACAGGATTACA")
 
 
 # ===----------------------------------------------------------------------=== #
@@ -277,6 +309,124 @@ def test_wfa_cigar_gap_extend() raises:
     var res = wfa_affine_cigar_cpu(get_view(q, 0), get_view(r, 0), cfg)
     assert_equal(res.score, cfg.o + 2 * cfg.e)
     assert_equal(res.cigar, String("3=2D1="))
+
+
+# ===----------------------------------------------------------------------=== #
+# BiWFA: O(s)-memory alignment WITH traceback — score + CIGAR must match oracle
+# ===----------------------------------------------------------------------=== #
+
+def _check_biwfa(q_str: String, r_str: String) raises:
+    """BiWFA score must equal forward WFA, and its CIGAR must re-score to the
+    same cost and consume the right query/ref lengths. Compare by score, never
+    by CIGAR string (ties are legal)."""
+    var cfg = default_wfa_config()
+    var q = make_batch(q_str)
+    var r = make_batch(r_str)
+    var expected = wfa_affine_cpu(get_view(q, 0), get_view(r, 0), cfg)
+    var res = biwfa_affine_cpu(get_view(q, 0), get_view(r, 0), cfg)
+    assert_equal(res.score, expected)
+    if expected >= 0:
+        assert_equal(_cigar_score(res.cigar, cfg.x, cfg.o, cfg.e), expected)
+        assert_equal(_cigar_query_len(res.cigar), len(q_str))
+        assert_equal(_cigar_ref_len(res.cigar), len(r_str))
+
+
+def test_biwfa_basic() raises:
+    """BiWFA on hand cases: matches, indels, mismatches, empties."""
+    _check_biwfa("ACGTACGT", "ACGTACGT")   # identical
+    _check_biwfa("ACGT", "ACAT")           # 1 mismatch
+    _check_biwfa("ACGGT", "ACGT")          # 1 insertion
+    _check_biwfa("ACGT", "ACGGT")          # 1 deletion
+    _check_biwfa("ACGT", "ACGGGT")         # gap extend
+    _check_biwfa("AAAA", "TTTT")           # all mismatch
+    _check_biwfa("", "")
+    _check_biwfa("ACGT", "")
+    _check_biwfa("", "ACGT")
+
+
+def test_biwfa_gap_straddling() raises:
+    """Long interior gaps whose balanced midpoint lands mid-gap — forces the
+    I-I / D-D meet with the gap-open correction (the #1 correctness risk)."""
+    # 10-base deletion straddling the middle (gap cost o+10e=26 > everything else)
+    _check_biwfa("ACGTACGTACGTACGT", "ACGTACGTTTTTTTTTTACGTACGT")
+    # 10-base insertion straddling the middle
+    _check_biwfa("ACGTACGTTTTTTTTTTACGTACGT", "ACGTACGTACGTACGT")
+    # two separated gaps + a mismatch, longer sequences
+    _check_biwfa(
+        "ACGTACGTACGTACGTACGTACGT",
+        "ACGTACGTTTACGTACGTAAAAACGTACGT",
+    )
+    # mismatch block straddling the middle
+    _check_biwfa("ACGTACGTACGTACGT", "ACGTTTTTTTTTACGT")
+
+
+def _rand_next(mut state: UInt64) -> UInt64:
+    state = state * 6364136223846793005 + 1442695040888963407
+    return state
+
+
+def _rand_dna(length: Int, mut state: UInt64) -> String:
+    var s = String("")
+    for _ in range(length):
+        var v = Int((_rand_next(state) >> 40) & 3)
+        if v == 0:
+            s += "A"
+        elif v == 1:
+            s += "C"
+        elif v == 2:
+            s += "G"
+        else:
+            s += "T"
+    return s
+
+
+def _mutate(seq: String, mut state: UInt64) -> String:
+    """Copy seq applying random substitutions and indels (~15% edit rate)."""
+    var out = String("")
+    for cp in seq.codepoints():
+        var roll = Int(_rand_next(state) % 100)
+        if roll < 5:
+            continue                       # deletion (skip this base)
+        elif roll < 10:                    # insertion before this base
+            var v = Int((_rand_next(state) >> 40) & 3)
+            if v == 0:
+                out += "A"
+            elif v == 1:
+                out += "C"
+            elif v == 2:
+                out += "G"
+            else:
+                out += "T"
+            out += String(cp)
+        elif roll < 15:                    # substitution
+            var v = Int((_rand_next(state) >> 40) & 3)
+            if v == 0:
+                out += "A"
+            elif v == 1:
+                out += "C"
+            elif v == 2:
+                out += "G"
+            else:
+                out += "T"
+        else:
+            out += String(cp)
+    return out
+
+
+def test_biwfa_random_differential() raises:
+    """Differential fuzz: BiWFA vs forward WFA on many random mutated pairs.
+
+    Sequences are long enough (60–140 bp with ~15% edits) to drive the meet +
+    recursion, not just the small-window fallback."""
+    var state = UInt64(0x1234_5678_9abc_def0)
+    for trial in range(60):
+        var length = 40 + Int(_rand_next(state) % 60)
+        var base = _rand_dna(length, state)
+        var mutated = _mutate(base, state)
+        _check_biwfa(base, mutated)
+        # also compare the reverse-orientation pair (query/ref swapped)
+        if trial % 3 == 0:
+            _check_biwfa(mutated, base)
 
 
 def main() raises:

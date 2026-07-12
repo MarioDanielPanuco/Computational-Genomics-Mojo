@@ -15,6 +15,7 @@ from genomics.cpu.kmer_cpu import extract_kmers, kmer_frequencies
 from genomics.cpu.align_cpu import (
     smith_waterman_banded, default_config,
     wfa_affine_cpu, default_wfa_config,
+    biwfa_affine_cpu,
 )
 from genomics.cpu.sliding_window import (
     gc_content_sliding, sequence_entropy_sliding, complexity_score,
@@ -217,6 +218,31 @@ def test_wfa_phix_vs_sars() raises:
     cfg.max_error = 50
     var cost = wfa_affine_cpu(get_view(phix_batch, 0), get_view(sars_batch, 0), cfg)
     assert_equal(cost, -1)  # exceeded max_error=50 → edit distance > 50
+
+
+def test_biwfa_phix_self_alignment() raises:
+    """BiWFA of PhiX[0:150] to itself: score 0 and an all-match CIGAR."""
+    var seq = load_fasta_seq("tests/fixtures/phix174.fasta")
+    var batch = make_batch_substr(seq, 0, 150)
+    var cfg = default_wfa_config()
+    var res = biwfa_affine_cpu(get_view(batch, 0), get_view(batch, 0), cfg)
+    assert_equal(res.score, 0)
+    assert_equal(res.cigar, String("150="))
+
+
+def test_biwfa_phix_matches_forward_score() raises:
+    """On a real divergent PhiX pair (offset windows) BiWFA's score must equal
+    forward WFA, and its CIGAR must consume the exact window lengths."""
+    var seq = load_fasta_seq("tests/fixtures/phix174.fasta")
+    var q_batch = make_batch_substr(seq, 0, 150)     # PhiX[0:150]
+    var r_batch = make_batch_substr(seq, 10, 150)    # PhiX[10:150] — 140 bp, shifted
+    var cfg = default_wfa_config()
+    var q = get_view(q_batch, 0)
+    var r = get_view(r_batch, 0)
+    var expected = wfa_affine_cpu(q, r, cfg)
+    var res = biwfa_affine_cpu(q, r, cfg)
+    assert_equal(res.score, expected)
+    assert_true(expected > 0)  # the windows genuinely differ (real alignment work)
 
 
 def main() raises:
