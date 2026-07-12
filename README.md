@@ -6,10 +6,11 @@ kernels** for the core primitives of genomic signal processing: k-mer analysis, 
 sketching, pairwise alignment, and sliding-window sequence statistics.
 
 > **Status:** early / experimental (`v0.1.0`). The CPU paths are implemented and unit-tested
-> against real genomes. GPU kernels are written for most primitives and the target hardware
-> (NVIDIA RTX 5080 under WSL2) is now recognized by MAX — but the kernels are **not yet covered
-> by the test suite or benchmark harness**; end-to-end GPU validation is the current frontier
-> (see [Known limitations](#known-limitations)). Built on **MAX nightly** Mojo, whose syntax
+> against real genomes. The GPU kernels have now been **fixed and CPU-parity-validated** on an
+> NVIDIA RTX 5080 (WSL2) — k-mer extraction, banded Smith-Waterman, gap-affine WFA, and
+> sliding-window GC/entropy all match their CPU references (see
+> [`docs/GPU_AUDIT.md`](docs/GPU_AUDIT.md)). They are not yet wired into CI (GitHub runners are
+> CPU-only). Built on **MAX nightly** Mojo, whose syntax
 > changes frequently — see [A note on Mojo syntax](#a-note-on-mojo-syntax).
 
 ## Why this exists
@@ -110,17 +111,20 @@ tests/                    # unit tests + real-genome fixtures (PhiX174, SARS-CoV
 | Sliding Shannon entropy | ✅ | ✅ | ✅ | sliding histogram (CPU) |
 | Linguistic k-mer complexity | ✅ | ✅ | — | |
 
-"Tested" = covered by a unit test in `tests/` that runs in `pixi run test`. **GPU kernels are
-not yet in that column** — see below.
+"Tested" = covered by a unit test in `tests/` that runs in `pixi run test` (CPU-only). The GPU
+kernels are **CPU-parity-validated** via standalone harnesses on a real accelerator (see
+[`docs/GPU_AUDIT.md`](docs/GPU_AUDIT.md)); promoting those harnesses into guarded GPU tests is pending.
 
 ### Known limitations
 
-- **GPU kernels are not yet validated end-to-end.** They are written and have host-side launch
-  wrappers, and MAX now detects the RTX 5080 dev GPU (`has_accelerator()` → `True`). But there
-  are **no GPU tests** — every file in `pixi run test` is CPU-only — and the benchmark harness
-  only *prints a placeholder* in its `has_accelerator()` branch rather than launching a kernel.
-  Wiring the kernels into the test suite and benchmark harness (CPU-vs-GPU parity + throughput)
-  is the active next step.
+- **GPU kernels are validated but not yet in CI.** All launch-wrapped kernels are now
+  CPU-parity-validated on an RTX 5080 (`docs/GPU_AUDIT.md`); the k-mer path shows ~80× kernel-only
+  speedup over the single-thread CPU reference. They are correctness-first, not perf-tuned, and
+  GitHub's CPU-only runners can't exercise them — the parity harnesses (`gpu_parity_*.mojo`) are
+  pending promotion into guarded `tests/test_*_gpu.mojo`.
+- **Banded Smith-Waterman on GPU is correct for substitutions only.** Its row-parallel scheme has
+  an intra-row horizontal-gap race, so indel-heavy alignments can be undercounted; a correct fix
+  processes anti-diagonals. The WFA kernel handles indels correctly and is the robust GPU aligner.
 - **GPU kernels are correctness-first, not optimized.** The GC kernel uses a single-thread prefix
   sum and the entropy kernel recomputes its histogram per thread — both are placeholders for tuned
   versions.
