@@ -106,14 +106,16 @@ tests/                    # unit tests + real-genome fixtures (PhiX174, SARS-CoV
 | Needleman-Wunsch (banded, global) | ✅ | ✅ | — | |
 | Gap-affine WFA (global, cost model) | ✅ | ✅ | ✅ | furthest-reaching-point wavefronts, O(s²) |
 | WFA with CIGAR traceback | ✅ | ✅ | — | full-history O(s²)-memory traceback |
-| BiWFA (bidirectional, O(s) memory + traceback) | ✅ | ✅ | — | meet-in-the-middle; closes the traceback gap |
+| BiWFA (bidirectional, O(s) memory + traceback) | ✅ | ✅ | ✅ | meet-in-the-middle; GPU kernel emits cost + CIGAR, one block/pair ([spec](docs/BIWFA_GPU_SPEC.md)) |
 | Sliding GC content | ✅ | ✅ | ✅ | prefix-sum over packed-word GC popcount |
 | Sliding Shannon entropy | ✅ | ✅ | ✅ | sliding histogram (CPU) |
 | Linguistic k-mer complexity | ✅ | ✅ | — | |
 
-"Tested" = covered by a unit test in `tests/` that runs in `pixi run test` (CPU-only). The GPU
-kernels are **CPU-parity-validated** via standalone harnesses on a real accelerator (see
-[`docs/GPU_AUDIT.md`](docs/GPU_AUDIT.md)); promoting those harnesses into guarded GPU tests is pending.
+"Tested" = covered by a unit test in `tests/` that runs in `pixi run test`. GPU kernels are
+**CPU-parity-validated** on a real accelerator by guarded tests in
+[`tests/test_gpu_parity.mojo`](tests/test_gpu_parity.mojo) (`pixi run test-gpu`): they run on a GPU
+box and compile-skip on CPU-only CI. The GPU BiWFA kernel adds cost, CIGAR-re-scoring, and
+gap-straddle parity tests (see [`docs/GPU_AUDIT.md`](docs/GPU_AUDIT.md)).
 
 ### Known limitations
 
