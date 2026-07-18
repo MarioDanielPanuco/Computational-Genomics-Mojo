@@ -15,10 +15,10 @@ from genomics.cpu.align_cpu import (
 
 def make_batch(seq: String) -> SequenceBatch:
     var batch = SequenceBatch()
-    var buf = List[UInt8](capacity=len(seq))
+    var buf = List[UInt8](capacity=seq.byte_length())
     for cp in seq.codepoints():
         buf.append(UInt8(Int(cp)))
-    batch.add_sequence(Span(buf), len(seq))
+    batch.add_sequence(Span(buf), seq.byte_length())
     return batch^
 
 
@@ -249,8 +249,8 @@ def _check_cigar_pair(q_str: String, r_str: String) raises:
     var res      = wfa_affine_cigar_cpu(get_view(q, 0), get_view(r, 0), cfg)
     assert_equal(res.score, expected)
     assert_equal(_cigar_score(res.cigar, cfg.x, cfg.o, cfg.e), expected)
-    assert_equal(_cigar_query_len(res.cigar), len(q_str))
-    assert_equal(_cigar_ref_len(res.cigar),   len(r_str))
+    assert_equal(_cigar_query_len(res.cigar), q_str.byte_length())
+    assert_equal(_cigar_ref_len(res.cigar),   r_str.byte_length())
 
 
 def test_wfa_cigar_score_matches_wfa() raises:
@@ -327,8 +327,8 @@ def _check_biwfa(q_str: String, r_str: String) raises:
     assert_equal(res.score, expected)
     if expected >= 0:
         assert_equal(_cigar_score(res.cigar, cfg.x, cfg.o, cfg.e), expected)
-        assert_equal(_cigar_query_len(res.cigar), len(q_str))
-        assert_equal(_cigar_ref_len(res.cigar), len(r_str))
+        assert_equal(_cigar_query_len(res.cigar), q_str.byte_length())
+        assert_equal(_cigar_ref_len(res.cigar), r_str.byte_length())
 
 
 def test_biwfa_basic() raises:

@@ -13,7 +13,7 @@ from std.math import ceildiv, log2
 from std.gpu import block_idx, thread_idx, block_dim, barrier
 from std.gpu.memory import AddressSpace
 from std.gpu.host import DeviceContext, DeviceBuffer
-from layout import TileTensor, TensorLayout, Idx, row_major, stack_allocation
+from layout import TileTensor, TensorLayout, row_major, stack_allocation
 from genomics.core.dna import BASES_PER_WORD, BASE_BITS, Base
 from genomics.gpu.device import GenomicsDevice
 
@@ -170,12 +170,12 @@ def launch_gc_content[window: Int](
     var out_buf = device.ctx.enqueue_create_buffer[DType.float32](out_slots)
     out_buf.enqueue_fill(0.0)
 
-    var layout = row_major(Idx(total_words))
-    var out_layout = row_major(Idx(out_slots))
-    var len_layout = row_major(Idx(n_seqs))
+    var layout = row_major(total_words)
+    var out_layout = row_major(out_slots)
+    var len_layout = row_major(n_seqs)
 
     comptime kernel = gc_content_kernel[window, type_of(layout)]
-    device.ctx.enqueue_function[kernel, kernel](
+    device.ctx.enqueue_function[kernel](
         TileTensor(packed_buf, layout),
         TileTensor(lengths_buf, len_layout),
         TileTensor(offsets_buf, len_layout),
@@ -199,12 +199,12 @@ def launch_entropy[window: Int](
     var out_buf = device.ctx.enqueue_create_buffer[DType.float32](out_slots)
     out_buf.enqueue_fill(0.0)
 
-    var layout = row_major(Idx(total_words))
-    var out_layout = row_major(Idx(out_slots))
-    var len_layout = row_major(Idx(n_seqs))
+    var layout = row_major(total_words)
+    var out_layout = row_major(out_slots)
+    var len_layout = row_major(n_seqs)
 
     comptime kernel = entropy_kernel[window, type_of(layout)]
-    device.ctx.enqueue_function[kernel, kernel](
+    device.ctx.enqueue_function[kernel](
         TileTensor(packed_buf, layout),
         TileTensor(lengths_buf, len_layout),
         TileTensor(offsets_buf, len_layout),

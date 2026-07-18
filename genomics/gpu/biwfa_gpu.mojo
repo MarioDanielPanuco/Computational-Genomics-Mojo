@@ -40,7 +40,7 @@ from std.math import min, max, ceildiv
 from std.gpu import block_idx, thread_idx, block_dim, barrier
 from std.gpu.memory import AddressSpace
 from std.gpu.host import DeviceContext, DeviceBuffer
-from layout import TileTensor, TensorLayout, Idx, row_major, stack_allocation
+from layout import TileTensor, TensorLayout, row_major, stack_allocation
 from genomics.gpu.device import GenomicsDevice
 from genomics.gpu.align_gpu import _decode_base
 
@@ -904,12 +904,12 @@ def launch_biwfa_affine[
     max_error, -2 if a sub-window exceeds the base-case/op budgets), `out_cigar`
     (RLE extended-CIGAR ASCII bytes, `max_cigar_per_pair` per pair), and
     `out_cigar_len` (bytes written)."""
-    var flat_layout  = row_major(Idx(total_words))
-    var pair_layout  = row_major(Idx(n_pairs))
-    var cigar_layout = row_major(Idx(n_pairs * max_cigar_per_pair))
+    var flat_layout  = row_major(total_words)
+    var pair_layout  = row_major(n_pairs)
+    var cigar_layout = row_major(n_pairs * max_cigar_per_pair)
 
     comptime kernel = biwfa_affine_kernel[max_error, x, o, e, type_of(flat_layout)]
-    device.ctx.enqueue_function[kernel, kernel](
+    device.ctx.enqueue_function[kernel](
         TileTensor(queries_buf, flat_layout),
         TileTensor(refs_buf, flat_layout),
         TileTensor(q_lengths_buf, pair_layout),

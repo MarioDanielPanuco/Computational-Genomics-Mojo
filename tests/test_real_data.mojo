@@ -39,7 +39,7 @@ def test_phix_kmer_count() raises:
     for _ in range(n_pos):
         kmers.append(0)
         valid.append(False)
-    var count = extract_kmers[K](view, kmers.unsafe_ptr(), valid.unsafe_ptr())
+    var count = extract_kmers[K](view, rebind[UnsafePointer[UInt64, MutAnyOrigin]](kmers.unsafe_ptr()), rebind[UnsafePointer[Bool, MutAnyOrigin]](valid.unsafe_ptr()))
     assert_equal(count, 5366)
     var valid_count = 0
     for i in range(count):
@@ -82,7 +82,7 @@ def test_phix_gc_content() raises:
     var buf = List[Float32](capacity=n_out)
     for _ in range(n_out):
         buf.append(Float32(0.0))
-    gc_content_sliding[WIN](view, buf.unsafe_ptr())
+    gc_content_sliding[WIN](view, rebind[UnsafePointer[Float32, MutAnyOrigin]](buf.unsafe_ptr()))
     var total = Float32(0.0)
     for i in range(n_out):
         total += buf[i]
@@ -100,7 +100,7 @@ def test_sars_gc_content() raises:
     var buf = List[Float32](capacity=n_out)
     for _ in range(n_out):
         buf.append(Float32(0.0))
-    gc_content_sliding[WIN](view, buf.unsafe_ptr())
+    gc_content_sliding[WIN](view, rebind[UnsafePointer[Float32, MutAnyOrigin]](buf.unsafe_ptr()))
     var total = Float32(0.0)
     for i in range(n_out):
         total += buf[i]
@@ -118,7 +118,7 @@ def test_ecoli_16s_gc_content() raises:
     var buf = List[Float32](capacity=n_out)
     for _ in range(n_out):
         buf.append(Float32(0.0))
-    gc_content_sliding[WIN](view, buf.unsafe_ptr())
+    gc_content_sliding[WIN](view, rebind[UnsafePointer[Float32, MutAnyOrigin]](buf.unsafe_ptr()))
     var total = Float32(0.0)
     for i in range(n_out):
         total += buf[i]
@@ -178,7 +178,7 @@ def test_entropy_real_sequence() raises:
     var buf = List[Float32](capacity=n_out)
     for _ in range(n_out):
         buf.append(Float32(0.0))
-    sequence_entropy_sliding[WIN](view, buf.unsafe_ptr())
+    sequence_entropy_sliding[WIN](view, rebind[UnsafePointer[Float32, MutAnyOrigin]](buf.unsafe_ptr()))
     assert_true(buf[0] > Float32(1.5))
 
 

@@ -17,10 +17,10 @@ from genomics.cpu.minimizer import extract_minimizers, MinimizerSketch
 
 def make_batch(seq: String) -> SequenceBatch:
     var batch = SequenceBatch()
-    var buf = List[UInt8](capacity=len(seq))
+    var buf = List[UInt8](capacity=seq.byte_length())
     for cp in seq.codepoints():
         buf.append(UInt8(Int(cp)))
-    batch.add_sequence(Span(buf), len(seq))
+    batch.add_sequence(Span(buf), seq.byte_length())
     return batch^
 
 

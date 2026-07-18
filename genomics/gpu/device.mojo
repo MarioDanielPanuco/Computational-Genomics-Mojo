@@ -7,7 +7,7 @@ Provides a thin, typed layer over MAX's DeviceContext for:
   - Availability guard (comptime has_accelerator check)
 """
 from std.sys import has_accelerator
-from std.gpu.host import DeviceContext, DeviceBuffer
+from std.gpu.host import DeviceContext, DeviceBuffer, HostBuffer
 from layout import TileTensor, row_major
 from genomics.core.sequence import SequenceBatch
 from genomics.core.dna import NMask
@@ -47,10 +47,10 @@ struct GenomicsDevice(Movable):
     def alloc_int32(mut self, count: Int) raises -> DeviceBuffer[DType.int32]:
         return self.ctx.enqueue_create_buffer[DType.int32](count)
 
-    def alloc_host_uint64(mut self, count: Int) raises -> DeviceBuffer[DType.uint64]:
+    def alloc_host_uint64(mut self, count: Int) raises -> HostBuffer[DType.uint64]:
         return self.ctx.enqueue_create_host_buffer[DType.uint64](count)
 
-    def alloc_host_float32(mut self, count: Int) raises -> DeviceBuffer[DType.float32]:
+    def alloc_host_float32(mut self, count: Int) raises -> HostBuffer[DType.float32]:
         return self.ctx.enqueue_create_host_buffer[DType.float32](count)
 
     # ===------------------------------------------------------------------=== #

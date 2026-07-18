@@ -328,6 +328,10 @@ def needleman_wunsch_banded(
     var H_prev = List[Int](capacity=width)
     var H_curr = List[Int](capacity=width)
 
+    for _ in range(width):
+        H_prev.append(0)
+        H_curr.append(0)
+
     for j in range(width):
         var ri = -band + j
         if ri < 0:

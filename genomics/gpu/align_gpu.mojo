@@ -17,7 +17,7 @@ from std.math import min, max, ceildiv
 from std.gpu import block_idx, thread_idx, block_dim, barrier
 from std.gpu.memory import AddressSpace
 from std.gpu.host import DeviceContext, DeviceBuffer
-from layout import TileTensor, TensorLayout, Idx, row_major, stack_allocation
+from layout import TileTensor, TensorLayout, row_major, stack_allocation
 from genomics.gpu.device import GenomicsDevice
 
 
@@ -178,6 +178,12 @@ def wavefront_align_kernel[LT: TensorLayout](
     """
     comptime MAX_DIAGS = 512  # covers sequences up to ~512 bp
 
+    comptime assert q_lengths.flat_rank == 1, "1D tensors"
+    comptime assert r_lengths.flat_rank == 1, "1D tensors"
+    comptime assert q_offsets.flat_rank == 1, "1D tensors"
+    comptime assert r_offsets.flat_rank == 1, "1D tensors"
+    comptime assert out_scores.flat_rank == 1, "1D tensors"
+
     var pair_idx = Int(block_idx.x)
     var qlen = Int(rebind[Scalar[DType.int32]](q_lengths[pair_idx]))
     var rlen = Int(rebind[Scalar[DType.int32]](r_lengths[pair_idx]))
@@ -235,9 +241,9 @@ def wavefront_align_kernel[LT: TensorLayout](
             var d_s = lo_diag + tid
             var d_off_s = d_s + rlen
 
-            var from_sub: Int32 = NEG_INF
-            var from_ins: Int32 = NEG_INF
-            var from_del: Int32 = NEG_INF
+            var from_sub: Int32 = Int32(NEG_INF)
+            var from_ins: Int32 = Int32(NEG_INF)
+            var from_del: Int32 = Int32(NEG_INF)
 
             if d_off_s - 1 >= 0 and d_off_s - 1 < MAX_DIAGS:
                 var v = Int(rebind[Scalar[DType.int32]](wf[d_off_s - 1]))
@@ -497,11 +503,11 @@ def launch_banded_sw[band: Int](
     var scores_buf = device.ctx.enqueue_create_buffer[DType.int32](n_pairs)
     scores_buf.enqueue_fill(0)
 
-    var flat_layout = row_major(Idx(total_words))
-    var pair_layout = row_major(Idx(n_pairs))
+    var flat_layout = row_major(total_words)
+    var pair_layout = row_major(n_pairs)
 
     comptime kernel = banded_sw_kernel[band, type_of(flat_layout)]
-    device.ctx.enqueue_function[kernel, kernel](
+    device.ctx.enqueue_function[kernel](
         TileTensor(queries_buf, flat_layout),
         TileTensor(refs_buf, flat_layout),
         TileTensor(q_lengths_buf, pair_layout),
@@ -539,11 +545,11 @@ def launch_wfa_affine[
     var scores_buf = device.ctx.enqueue_create_buffer[DType.int32](n_pairs)
     scores_buf.enqueue_fill(0)
 
-    var flat_layout = row_major(Idx(total_words))
-    var pair_layout = row_major(Idx(n_pairs))
+    var flat_layout = row_major(total_words)
+    var pair_layout = row_major(n_pairs)
 
     comptime kernel = wfa_affine_kernel[max_error, x, o, e, type_of(flat_layout)]
-    device.ctx.enqueue_function[kernel, kernel](
+    device.ctx.enqueue_function[kernel](
         TileTensor(queries_buf, flat_layout),
         TileTensor(refs_buf, flat_layout),
         TileTensor(q_lengths_buf, pair_layout),

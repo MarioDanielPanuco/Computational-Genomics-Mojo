@@ -15,7 +15,7 @@ Output: out_kmers[seq_offset + pos] = canonical k-mer hash for position pos.
 from std.math import ceildiv
 from std.gpu import global_idx, block_idx, thread_idx, block_dim, barrier
 from std.gpu.host import DeviceContext, DeviceBuffer
-from layout import TileTensor, TensorLayout, Idx, row_major
+from layout import TileTensor, TensorLayout, row_major
 from genomics.core.dna import (
     BASES_PER_WORD, BASE_BITS, complement_word, reverse_2bit_pairs,
 )
@@ -192,19 +192,19 @@ def launch_kmer_extract[k: Int](
     out_kmers.enqueue_fill(0)
     out_valid.enqueue_fill(0)
 
-    var layout = row_major(Idx(total_words))
-    var out_layout = row_major(Idx(out_slots))
+    var layout = row_major(total_words)
+    var out_layout = row_major(out_slots)
     var packed_t = TileTensor(packed_buf, layout)
     var nmask_t = TileTensor(nmask_buf, layout)
     var out_k_t = TileTensor(out_kmers, out_layout)
     var out_v_t = TileTensor(out_valid, out_layout)
 
-    var len_layout = row_major(Idx(n_seqs))
+    var len_layout = row_major(n_seqs)
     var lengths_t = TileTensor(lengths_buf, len_layout)
     var offsets_t = TileTensor(offsets_buf, len_layout)
 
     comptime kernel = kmer_extract_kernel[k, type_of(layout)]
-    device.ctx.enqueue_function[kernel, kernel](
+    device.ctx.enqueue_function[kernel](
         packed_t, nmask_t, lengths_t, offsets_t, out_k_t, out_v_t,
         grid_dim=n_seqs,
         block_dim=KMER_BLOCK_SIZE,

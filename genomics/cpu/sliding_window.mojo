@@ -7,6 +7,7 @@ Float32 buffer of length (view.length - window + 1).
 Uses popcount on packed UInt64 words for fast GC counting without decoding.
 """
 from std.math import log2, ceildiv, min, max
+from std.bit import pop_count
 from genomics.core.dna import BASES_PER_WORD, Base, get_base_from_word
 from genomics.core.sequence import SequenceView
 
@@ -25,7 +26,7 @@ def _count_gc_in_word(word: UInt64) -> Int:
     Then popcount gives the number of G/C bases.
     """
     var gc_bits = (word ^ (word >> 1)) & UInt64(0x5555555555555555)
-    return Int(gc_bits.popcount())
+    return Int(pop_count(gc_bits))
 
 
 def gc_content_sliding[window: Int](

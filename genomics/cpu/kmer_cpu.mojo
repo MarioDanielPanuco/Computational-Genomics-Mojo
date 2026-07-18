@@ -89,8 +89,8 @@ def kmer_frequencies[k: Int](
         var view = get_view(batch, seq_idx)
         var n = extract_kmers[k](
             view,
-            kmers.unsafe_ptr(),
-            valid.unsafe_ptr(),
+            rebind[UnsafePointer[UInt64, MutAnyOrigin]](kmers.unsafe_ptr()),
+            rebind[UnsafePointer[Bool, MutAnyOrigin]](valid.unsafe_ptr()),
             canonical=True,
         )
         for i in range(n):

@@ -26,10 +26,10 @@ def load_fasta_seq(path: String) raises -> String:
 def make_batch_from_seq(seq: String) -> SequenceBatch:
     """Encode a raw sequence string into a single-entry SequenceBatch."""
     var batch = SequenceBatch(capacity=1)
-    var buf = List[UInt8](capacity=len(seq))
+    var buf = List[UInt8](capacity=seq.byte_length())
     for cp in seq.codepoints():
         buf.append(UInt8(Int(cp)))
-    batch.add_sequence(Span(buf), len(seq))
+    batch.add_sequence(Span(buf), seq.byte_length())
     return batch^
 
 

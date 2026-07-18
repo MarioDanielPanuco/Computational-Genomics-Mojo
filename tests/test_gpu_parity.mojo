@@ -60,8 +60,8 @@ def _mutate(seq: List[UInt8], every: Int) -> List[UInt8]:
 
 
 def _ref_with_del(seq: List[UInt8], sub_every: Int, del_at: Int, del_len: Int) -> List[UInt8]:
-    var m = List[UInt8](capacity=len(seq))
-    for i in range(len(seq)):
+    var m = List[UInt8](capacity=seq.byte_length())
+    for i in range(seq.byte_length()):
         if i >= del_at and i < del_at + del_len:
             continue
         var b = seq[i]
@@ -87,7 +87,7 @@ def _fabs(x: Float32) -> Float32:
 
 
 def _str_bytes(s: String) -> List[UInt8]:
-    var b = List[UInt8](capacity=len(s))
+    var b = List[UInt8](capacity=s.byte_length())
     for cp in s.codepoints():
         b.append(UInt8(Int(cp)))
     return b^
@@ -225,7 +225,7 @@ def test_kmer_gpu_parity() raises:
             for _ in range(nk):
                 kb.append(0)
                 vb.append(False)
-            _ = extract_kmers[K](view, kb.unsafe_ptr(), vb.unsafe_ptr(), canonical=True)
+            _ = extract_kmers[K](view, rebind[UnsafePointer[UInt64, MutAnyOrigin]](kb.unsafe_ptr()), rebind[UnsafePointer[Bool, MutAnyOrigin]](vb.unsafe_ptr()), canonical=True)
             cpu_kmers.append(kb^)
             cpu_valid.append(vb^)
 
@@ -366,8 +366,8 @@ def test_sliding_window_gpu_parity() raises:
             for _ in range(n_out):
                 gbuf.append(0.0)
                 ebuf.append(0.0)
-            gc_content_sliding[WIN](view, gbuf.unsafe_ptr())
-            sequence_entropy_sliding[WIN](view, ebuf.unsafe_ptr())
+            gc_content_sliding[WIN](view, rebind[UnsafePointer[Float32, MutAnyOrigin]](gbuf.unsafe_ptr()))
+            sequence_entropy_sliding[WIN](view, rebind[UnsafePointer[Float32, MutAnyOrigin]](ebuf.unsafe_ptr()))
             cpu_gc.append(gbuf^)
             cpu_en.append(ebuf^)
 

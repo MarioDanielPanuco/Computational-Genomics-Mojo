@@ -10,10 +10,10 @@ def ascii_to_batch(seqs: List[String]) -> SequenceBatch:
     var batch = SequenceBatch(capacity=len(seqs))
     for i in range(len(seqs)):
         var s = seqs[i]
-        var buf = List[UInt8](capacity=len(s))
+        var buf = List[UInt8](capacity=s.byte_length())
         for cp in s.codepoints():
             buf.append(UInt8(Int(cp)))
-        batch.add_sequence(Span(buf), len(s))
+        batch.add_sequence(Span(buf), s.byte_length())
     return batch^
 
 
