@@ -49,7 +49,11 @@ def bench_kmer_scaling_cpu() raises:
                         for _ in range(n_kmers):
                             kbuf.append(0)
                             vbuf.append(False)
-                        total_kmers += extract_kmers[k](view, kbuf.unsafe_ptr(), vbuf.unsafe_ptr())
+                        total_kmers += extract_kmers[k](
+                            view,
+                            rebind[UnsafePointer[UInt64, MutAnyOrigin]](kbuf.unsafe_ptr()),
+                            rebind[UnsafePointer[Bool, MutAnyOrigin]](vbuf.unsafe_ptr()),
+                        )
             b.iter[run]()
 
         bench.bench_function[kmer_bench](
