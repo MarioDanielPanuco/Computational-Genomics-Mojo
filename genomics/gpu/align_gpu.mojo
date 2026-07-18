@@ -37,6 +37,18 @@ comptime WFA_GAP_OPEN: Int = 6   # o: gap open cost
 comptime WFA_GAP_EXT: Int  = 2   # e: gap extend cost per base
 comptime WFA_BLOCK_SIZE: Int = 128
 
+# --- Temporary guard: MAX 1.0.0b3 compiler bug --------------------------------
+# Compiling banded_sw_kernel / wfa_affine_kernel (and biwfa_affine_kernel) crashes
+# the MAX compiler: "DeadArgumentElimination surveyUse failed" — a codegen-pass
+# assertion (the compiler prints "submit a bug report"). It is NOT our logic: a
+# trivial kernel and the k-mer / sliding-window kernels compile and pass; only the
+# alignment kernels trip it, and it reproduces across the whole 1.0.0b3 nightly line
+# (dev2026070506 / dev2026071505 / dev2026071705). These kernels are unchanged and
+# CPU-parity-correct on 0.26.3; they are guarded off (their launch sites compile out,
+# so the kernels never instantiate) until a fixed MAX ships. Flip to True to re-enable
+# the GPU alignment kernels and their parity tests. See docs/MOJO_VERSION.md §"1.0 GPU status".
+comptime ALIGN_GPU_KERNELS_OK: Bool = False
+
 
 # ===----------------------------------------------------------------------=== #
 # Utility: decode base from packed word

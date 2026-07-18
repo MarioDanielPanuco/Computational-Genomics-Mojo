@@ -20,7 +20,7 @@ from genomics.cpu.align_cpu import (
 from genomics.cpu.sliding_window import gc_content_sliding, sequence_entropy_sliding
 from genomics.gpu.device import GenomicsDevice
 from genomics.gpu.kmer_gpu import launch_kmer_extract
-from genomics.gpu.align_gpu import launch_banded_sw, launch_wfa_affine
+from genomics.gpu.align_gpu import launch_banded_sw, launch_wfa_affine, ALIGN_GPU_KERNELS_OK
 from genomics.gpu.biwfa_gpu import launch_biwfa_affine
 from genomics.gpu.sliding_window_gpu import launch_gc_content, launch_entropy
 
@@ -131,7 +131,7 @@ def _cig_consume(cig: List[UInt8], start: Int, n: Int, which: Int) -> Int:
     return total
 
 
-def _run_biwfa_cigar(
+def _run_biwfa_cigar[gpu_ok: Bool = ALIGN_GPU_KERNELS_OK](
     mut queries: SequenceBatch, mut refs: SequenceBatch, cfg: WFAConfig
 ) raises:
     """Launch GPU BiWFA and assert every CIGAR re-scores to the CPU optimum and
@@ -261,7 +261,7 @@ def test_kmer_gpu_parity() raises:
 
 
 def test_smith_waterman_gpu_parity() raises:
-    comptime if has_accelerator():
+    comptime if has_accelerator() and ALIGN_GPU_KERNELS_OK:
         var n_pairs = 64
         var seq_len = 150
         var queries = SequenceBatch(capacity=n_pairs)
@@ -304,7 +304,7 @@ def test_smith_waterman_gpu_parity() raises:
 
 
 def test_wfa_gpu_parity() raises:
-    comptime if has_accelerator():
+    comptime if has_accelerator() and ALIGN_GPU_KERNELS_OK:
         var n_pairs = 64
         var seq_len = 150
         var queries = SequenceBatch(capacity=n_pairs)
@@ -396,7 +396,7 @@ def test_sliding_window_gpu_parity() raises:
 
 def test_biwfa_gpu_cost_parity() raises:
     """GPU BiWFA cost == wfa_affine_cpu across substitution- and indel-bearing pairs."""
-    comptime if has_accelerator():
+    comptime if has_accelerator() and ALIGN_GPU_KERNELS_OK:
         var n_pairs = 64
         var seq_len = 150
         var queries = SequenceBatch(capacity=n_pairs)
@@ -449,7 +449,7 @@ def test_biwfa_gpu_cost_parity() raises:
 
 def test_biwfa_gpu_cigar_valid() raises:
     """GPU BiWFA CIGAR re-scores to the optimum + consumes exact lengths (subs + indels)."""
-    comptime if has_accelerator():
+    comptime if has_accelerator() and ALIGN_GPU_KERNELS_OK:
         var n_pairs = 48
         var seq_len = 120
         var queries = SequenceBatch(capacity=n_pairs)
@@ -470,7 +470,7 @@ def test_biwfa_gpu_cigar_valid() raises:
 def test_biwfa_gpu_cigar_gap_straddle() raises:
     """Interior gaps whose balanced midpoint lands mid-gap force the O(s²) base
     case (no M-M meet) — the #1 correctness risk, mirrors the CPU BiWFA test."""
-    comptime if has_accelerator():
+    comptime if has_accelerator() and ALIGN_GPU_KERNELS_OK:
         var qs = [
             String("ACGTACGTACGTACGT"),
             String("ACGTACGTTTTTTTTTTACGTACGT"),
