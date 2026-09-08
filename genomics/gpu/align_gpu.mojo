@@ -14,9 +14,9 @@ Shared memory budget:
   At BAND=64: 3 × 129 × 2 = 774 bytes — well within the 48 KB shared memory limit.
 """
 from std.math import min, max, ceildiv
-from std.gpu import block_idx, thread_idx, block_dim, barrier
-from std.gpu.memory import AddressSpace
-from std.gpu.host import DeviceContext, DeviceBuffer
+from max.gpu import block_idx, thread_idx, block_dim, barrier
+from max.gpu.memory import AddressSpace
+from max.gpu.host import DeviceContext, DeviceBuffer
 from layout import TileTensor, TensorLayout, row_major, stack_allocation
 from genomics.gpu.device import GenomicsDevice
 
@@ -37,17 +37,14 @@ comptime WFA_GAP_OPEN: Int = 6   # o: gap open cost
 comptime WFA_GAP_EXT: Int  = 2   # e: gap extend cost per base
 comptime WFA_BLOCK_SIZE: Int = 128
 
-# --- Temporary guard: MAX 1.0.0b3 compiler bug --------------------------------
-# Compiling banded_sw_kernel / wfa_affine_kernel (and biwfa_affine_kernel) crashes
-# the MAX compiler: "DeadArgumentElimination surveyUse failed" — a codegen-pass
-# assertion (the compiler prints "submit a bug report"). It is NOT our logic: a
-# trivial kernel and the k-mer / sliding-window kernels compile and pass; only the
-# alignment kernels trip it, and it reproduces across the whole 1.0.0b3 nightly line
-# (dev2026070506 / dev2026071505 / dev2026071705). These kernels are unchanged and
-# CPU-parity-correct on 0.26.3; they are guarded off (their launch sites compile out,
-# so the kernels never instantiate) until a fixed MAX ships. Flip to True to re-enable
-# the GPU alignment kernels and their parity tests. See docs/MOJO_VERSION.md §"1.0 GPU status".
-comptime ALIGN_GPU_KERNELS_OK: Bool = False
+# --- Guard for the Mojo 1.x "DeadArgumentElimination surveyUse failed" crash ------
+# The alignment kernels themselves compile fine on Mojo 1.x. The crash that looked
+# like a GPU-codegen bug is a CPU-side compiler bug triggered by a `while j < len(xs):
+# ... j += stride` loop with a runtime `stride` argument (minimal reproducer:
+# docs/superpowers/mojo-dae-repro/dae_min.mojo). The test harness helper that had that
+# shape was rewritten with range(); this flag stays as an escape hatch to compile the
+# GPU alignment parity tests out again if a future nightly regresses.
+comptime ALIGN_GPU_KERNELS_OK: Bool = True
 
 
 # ===----------------------------------------------------------------------=== #

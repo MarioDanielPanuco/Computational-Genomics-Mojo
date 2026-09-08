@@ -9,7 +9,7 @@ See docs/GPU_AUDIT.md for the bugs these tests were written to catch.
 """
 from std.sys import has_accelerator
 from std.testing import assert_equal, TestSuite
-from std.gpu.host import DeviceContext, DeviceBuffer
+from max.gpu.host import DeviceContext, DeviceBuffer
 from genomics.core.sequence import SequenceBatch, get_view
 from genomics.core.dna import BASES_PER_WORD
 from genomics.cpu.kmer_cpu import extract_kmers
@@ -52,10 +52,11 @@ def _make_seq(seed: UInt64, length: Int, n_at: Int) -> List[UInt8]:
 
 def _mutate(seq: List[UInt8], every: Int) -> List[UInt8]:
     var m = seq.copy()
-    var j = every // 2
-    while j < len(m):
+    # NOTE: a `while j < len(m): ...; j += every` loop here crashes the Mojo 1.x
+    # compiler (DeadArgumentElimination surveyUse failed) — see
+    # docs/superpowers/mojo-dae-repro/dae_min.mojo. The range() form is equivalent.
+    for j in range(every // 2, len(m), every):
         m[j] = UInt8(67) if m[j] == UInt8(65) else UInt8(65)
-        j += every
     return m^
 
 
