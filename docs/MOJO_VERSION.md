@@ -5,26 +5,25 @@ diff below; nightly language changes are fast-moving._
 
 ## What this repo is pinned to
 
-**`main` is pinned to Mojo `0.26.3` (April 2026 nightly)** — where all six GPU kernels
-are validated. `pixi.lock` on `main` pins:
+**`main` is pinned to Mojo `1.1.0.dev2026090705` (2026-09-07 nightly)**, merged from the
+`port-to-mojo-1.0` branch on 2026-09-08. All CPU tests and all 7 GPU parity tests (k-mer,
+banded SW, WFA, GC/entropy, BiWFA cost + CIGAR ×2) pass on the RTX 5080. `pixi.lock` pins:
 
 | Component | Version |
 |---|---|
-| MAX | `26.3.0.dev2026040105` |
-| Mojo compiler | `0.26.3.0.dev2026040105` |
+| MAX | `26.6.0.dev2026090705` |
+| Mojo compiler | `1.1.0.dev2026090705` |
 
 Confirm locally with:
 
 ```
 LD_LIBRARY_PATH=/usr/lib/wsl/lib pixi run mojo --version
-# Mojo 0.26.3.0.dev2026040105 (ea2afc47)
+# Mojo 1.1.0.dev2026090705 (6930d976)
 ```
 
-**A Mojo 1.x port exists on branch `port-to-mojo-1.0`**, now pinned to MAX
-`26.6.0.dev2026090705` / Mojo **`1.1.0.dev2026090705`** (2026-09-07 nightly). As of
-2026-09-07 it is **fully green: all CPU tests and all 7 GPU parity tests** (k-mer, banded SW,
-WFA, GC/entropy, BiWFA cost + CIGAR ×2) pass on the RTX 5080. See "1.x GPU status" below
-for the compiler bug that had blocked it and the two 1.1 source changes.
+The previous pin was Mojo `0.26.3.0.dev2026040105` (April 2026; commit `53e1a14` is the last
+0.26.3 state). See "1.x GPU status" below for the compiler bug that delayed the port and the
+1.1 source changes.
 
 ## 1.x GPU status (read before touching GPU) {#1.0-gpu-status}
 
@@ -61,30 +60,23 @@ History and what it took:
    0.5–2 s each. Budget ~18 min for `pixi run test-gpu`. Whether an AOT `mojo build` of
    the GPU test binary still deadlocks at runtime (it did on 1.0.0b3) was **not re-checked**.
 
-**Net:** on 1.1 all six GPU kernels are parity-validated, same as on the 0.26.3 `main` pin.
+**Net:** on 1.1 all six GPU kernels are parity-validated, same as on the old 0.26.3 pin.
 
 The whole codebase's idioms (root `CLAUDE.md` table) now target this 1.x pin.
 
 ## What "current" is (as of September 2026)
 
 Mojo crossed into its **1.0 beta** line in July 2026 and the nightly channel now reports
-**`1.1.0.dev2026090705`** (MAX `26.6.0.dev2026090705`). The gap `main` straddles:
-
-```
-main    Mojo 0.26.3   (2026-04-01 nightly, MAX 26.3)
-port    Mojo 1.1.0dev (2026-09-07 nightly, MAX 26.6)   ← ~5 months + a major-version line
-```
-
-Modular's "Modular 26.3: Mojo 1.0 Beta" release marks the 1.0 transition. Several
-language changes landed in that window that a fresh agent — or the upstream `mojo-*`
-skills, which now target 1.0 — will assume are available here. **They are not.**
+**`1.1.0.dev2026090705`** (MAX `26.6.0.dev2026090705`), which is what `main` now pins.
+The table below records what changed between the old 0.26.3 pin and 1.x; it is kept as a
+map for reading older commits and the mid-2026 docs, not as a list of things to avoid.
 
 ## Breaking changes between the pin and current
 
 Per Modular's changelog and release notes. **Confidence varies** — treat this as a
 map of what to check when bumping, not a compiled-and-verified diff.
 
-| Change | Pinned (0.26.3) | Current (1.0) | Does it affect this repo? |
+| Change | Old pin (0.26.3) | Now (1.x) | Did it affect this repo? |
 |---|---|---|---|
 | `fn` keyword | still accepted | **deprecated** (warns; `mojo format` drops it) | No — the repo already uses `def` throughout. Ahead of the curve. |
 | Atomics module | `from std.os import Atomic`; `Consistency.MONOTONIC` | `from std.atomic import Atomic, Ordering, fence`; `Ordering.RELAXED` | No direct atomics use today; would matter for any future lock-free GPU/CPU code. |
@@ -125,7 +117,9 @@ The `mojo-syntax` / `mojo-gpu-fundamentals` / `mojo-python-interop` skills are t
 official Modular skills (`github.com/modular/skills`). Their upstream now documents
 **Mojo 1.0** idioms — `{...}` capture-list closures, `Writable`/`Writer`, `deinit take`
 move constructors, `raises StopIteration` iterators. **Applying those verbatim here can
-produce code that does not compile against the pinned 0.26.3 nightly.**
+produce code that does not compile against the pinned nightly if it is newer than the
+skills' snapshot — or, conversely, the skills may lag 1.1 (e.g. they still say `std.gpu`,
+which is `max.gpu` here).**
 
 Guidance for agents:
 - Use the skills for the *shape* of modern Mojo, but **match the surrounding source**
