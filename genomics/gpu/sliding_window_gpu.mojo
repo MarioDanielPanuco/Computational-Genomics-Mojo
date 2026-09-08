@@ -10,9 +10,9 @@ Memory layout:
     then each thread reads two prefix entries to get its window's GC count.
 """
 from std.math import ceildiv, log2
-from std.gpu import block_idx, thread_idx, block_dim, barrier
-from std.gpu.memory import AddressSpace
-from std.gpu.host import DeviceContext, DeviceBuffer
+from max.gpu import block_idx, thread_idx, block_dim, barrier
+from max.gpu.memory import AddressSpace
+from max.gpu.host import DeviceContext, DeviceBuffer
 from layout import TileTensor, TensorLayout, row_major, stack_allocation
 from genomics.core.dna import BASES_PER_WORD, BASE_BITS, Base
 from genomics.gpu.device import GenomicsDevice

@@ -92,7 +92,7 @@ def sequence_entropy_sliding[window: Int](
         return
 
     # Initial frequency counts for the first window
-    var freq = [0, 0, 0, 0]  # A, C, G, T
+    var freq: List[Int] = [0, 0, 0, 0]  # A, C, G, T
     var valid_bases = 0
     for i in range(window):
         if not view.is_n(i):

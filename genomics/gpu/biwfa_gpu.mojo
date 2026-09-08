@@ -37,9 +37,9 @@ Limits (documented): a window whose no-meet fallback cost exceeds
 banded SW kernel's horizontal gaps racy.
 """
 from std.math import min, max, ceildiv
-from std.gpu import block_idx, thread_idx, block_dim, barrier
-from std.gpu.memory import AddressSpace
-from std.gpu.host import DeviceContext, DeviceBuffer
+from max.gpu import block_idx, thread_idx, block_dim, barrier
+from max.gpu.memory import AddressSpace
+from max.gpu.host import DeviceContext, DeviceBuffer
 from layout import TileTensor, TensorLayout, row_major, stack_allocation
 from genomics.gpu.device import GenomicsDevice
 from genomics.gpu.align_gpu import _decode_base
@@ -170,9 +170,10 @@ def biwfa_affine_kernel[
     out_cost:      TileTensor[DType.int32,  LT, MutAnyOrigin],
     out_cigar:     TileTensor[DType.uint8,  LT, MutAnyOrigin],
     out_cigar_len: TileTensor[DType.int32,  LT, MutAnyOrigin],
-    max_cigar_per_pair: Int,
+    max_cigar_per_pair_i32: Int32,  # Int is not DevicePassable on Mojo 1.1+
 ):
     """Optimal gap-affine cost + extended CIGAR — one block per pair."""
+    var max_cigar_per_pair = Int(max_cigar_per_pair_i32)
     comptime assert max_error >= 1, "max_error must be >= 1"
     comptime assert e >= 1, "gap extend cost must be >= 1"
     comptime assert queries.flat_rank == 1, "queries must be 1-D"
@@ -919,7 +920,7 @@ def launch_biwfa_affine[
         TileTensor(out_cost_buf, pair_layout),
         TileTensor(out_cigar_buf, cigar_layout),
         TileTensor(out_cigar_len_buf, pair_layout),
-        max_cigar_per_pair,
+        Int32(max_cigar_per_pair),
         grid_dim=n_pairs,
         block_dim=BIWFA_BLOCK_SIZE,
     )

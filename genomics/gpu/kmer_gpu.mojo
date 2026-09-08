@@ -13,8 +13,8 @@ Output: out_kmers[seq_offset + pos] = canonical k-mer hash for position pos.
         out_valid[seq_offset + pos] = 0 if any N in window, 1 otherwise.
 """
 from std.math import ceildiv
-from std.gpu import global_idx, block_idx, thread_idx, block_dim, barrier
-from std.gpu.host import DeviceContext, DeviceBuffer
+from max.gpu import global_idx, block_idx, thread_idx, block_dim, barrier
+from max.gpu.host import DeviceContext, DeviceBuffer
 from layout import TileTensor, TensorLayout, row_major
 from genomics.core.dna import (
     BASES_PER_WORD, BASE_BITS, complement_word, reverse_2bit_pairs,

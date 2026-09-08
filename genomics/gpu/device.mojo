@@ -7,7 +7,7 @@ Provides a thin, typed layer over MAX's DeviceContext for:
   - Availability guard (comptime has_accelerator check)
 """
 from std.sys import has_accelerator
-from std.gpu.host import DeviceContext, DeviceBuffer, HostBuffer
+from max.gpu.host import DeviceContext, DeviceBuffer, HostBuffer
 from layout import TileTensor, row_major
 from genomics.core.sequence import SequenceBatch
 from genomics.core.dna import NMask
