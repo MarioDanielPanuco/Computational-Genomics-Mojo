@@ -16,8 +16,8 @@ from genomics.core.kmer import Kmer
 
 def extract_kmers[k: Int](
     view: SequenceView,
-    out_kmers: UnsafePointer[UInt64, MutAnyOrigin],
-    out_valid: UnsafePointer[Bool, MutAnyOrigin],
+    out_kmers: Pointer[UInt64, MutAnyOrigin],
+    out_valid: Pointer[Bool, MutAnyOrigin],
     canonical: Bool = True,
 ) -> Int:
     """Extract all k-mers from a sequence view.
@@ -49,8 +49,8 @@ def extract_kmers[k: Int](
         var emit = kmer
         if canonical:
             emit = kmer.canonical()
-        out_kmers[pos] = emit.hash()
-        out_valid[pos] = not has_n
+        out_kmers[unsafe_offset=pos] = emit.hash()
+        out_valid[unsafe_offset=pos] = not has_n
 
     return n_kmers
 
@@ -89,8 +89,8 @@ def kmer_frequencies[k: Int](
         var view = get_view(batch, seq_idx)
         var n = extract_kmers[k](
             view,
-            rebind[UnsafePointer[UInt64, MutAnyOrigin]](kmers.unsafe_ptr()),
-            rebind[UnsafePointer[Bool, MutAnyOrigin]](valid.unsafe_ptr()),
+            rebind[Pointer[UInt64, MutAnyOrigin]](kmers.unsafe_ptr()),
+            rebind[Pointer[Bool, MutAnyOrigin]](valid.unsafe_ptr()),
             canonical=True,
         )
         for i in range(n):

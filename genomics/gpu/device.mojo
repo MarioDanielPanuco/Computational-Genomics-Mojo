@@ -21,7 +21,7 @@ def check_gpu_available():
 struct GenomicsDevice(Movable):
     """Thin wrapper around DeviceContext providing typed allocation helpers."""
 
-    var ctx: DeviceContext
+    var ctx: DeviceContext[]
 
     def __init__(out self) raises:
         comptime if not has_accelerator():
@@ -74,7 +74,7 @@ struct GenomicsDevice(Movable):
         # map_to_host() (that is a DeviceBuffer method for reading results back).
         var hp = host_buf.unsafe_ptr()
         for i in range(n_words):
-            hp[i] = batch.packed[i]
+            hp[unsafe_offset=i] = batch.packed[i]
 
         var dev_buf = self.ctx.enqueue_create_buffer[DType.uint64](n_words)
         self.ctx.enqueue_copy(dst_buf=dev_buf, src_buf=host_buf)
@@ -89,7 +89,7 @@ struct GenomicsDevice(Movable):
         var host_buf = self.ctx.enqueue_create_host_buffer[DType.int32](n)
         var hp = host_buf.unsafe_ptr()
         for i in range(n):
-            hp[i] = Int32(batch.lengths[i])
+            hp[unsafe_offset=i] = Int32(batch.lengths[i])
         var dev_buf = self.ctx.enqueue_create_buffer[DType.int32](n)
         self.ctx.enqueue_copy(dst_buf=dev_buf, src_buf=host_buf)
         return dev_buf^
@@ -103,7 +103,7 @@ struct GenomicsDevice(Movable):
         var host_buf = self.ctx.enqueue_create_host_buffer[DType.int32](n)
         var hp = host_buf.unsafe_ptr()
         for i in range(n):
-            hp[i] = Int32(batch.offsets[i])
+            hp[unsafe_offset=i] = Int32(batch.offsets[i])
         var dev_buf = self.ctx.enqueue_create_buffer[DType.int32](n)
         self.ctx.enqueue_copy(dst_buf=dev_buf, src_buf=host_buf)
         return dev_buf^
@@ -120,7 +120,7 @@ struct GenomicsDevice(Movable):
         var result = List[Float32](capacity=count)
         var hp = host_buf.unsafe_ptr()
         for i in range(count):
-            result.append(hp[i])
+            result.append(hp[unsafe_offset=i])
         return result^
 
     def download_uint64(
@@ -135,5 +135,5 @@ struct GenomicsDevice(Movable):
         var result = List[UInt64](capacity=count)
         var hp = host_buf.unsafe_ptr()
         for i in range(count):
-            result.append(hp[i])
+            result.append(hp[unsafe_offset=i])
         return result^

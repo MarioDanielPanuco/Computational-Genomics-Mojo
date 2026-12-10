@@ -35,7 +35,7 @@ def test_gc_all_at() raises:
     var view = get_view(batch, 0)
     comptime w = 4
     var buf = _alloc_out(view.length - w + 1)
-    gc_content_sliding[w](view, rebind[UnsafePointer[Float32, MutAnyOrigin]](buf.unsafe_ptr()))
+    gc_content_sliding[w](view, rebind[Pointer[Float32, MutAnyOrigin]](buf.unsafe_ptr()))
     for i in range(len(buf)):
         assert_equal(buf[i], Float32(0.0))
 
@@ -46,7 +46,7 @@ def test_gc_all_gc() raises:
     var view = get_view(batch, 0)
     comptime w = 4
     var buf = _alloc_out(view.length - w + 1)
-    gc_content_sliding[w](view, rebind[UnsafePointer[Float32, MutAnyOrigin]](buf.unsafe_ptr()))
+    gc_content_sliding[w](view, rebind[Pointer[Float32, MutAnyOrigin]](buf.unsafe_ptr()))
     for i in range(len(buf)):
         assert_equal(buf[i], Float32(1.0))
 
@@ -57,7 +57,7 @@ def test_gc_half() raises:
     var view = get_view(batch, 0)
     comptime w = 4
     var buf = _alloc_out(1)
-    gc_content_sliding[w](view, rebind[UnsafePointer[Float32, MutAnyOrigin]](buf.unsafe_ptr()))
+    gc_content_sliding[w](view, rebind[Pointer[Float32, MutAnyOrigin]](buf.unsafe_ptr()))
     assert_equal(buf[0], Float32(0.5))
 
 
@@ -67,7 +67,7 @@ def test_gc_sliding_shift() raises:
     var view = get_view(batch, 0)
     comptime w = 3
     var buf = _alloc_out(view.length - w + 1)  # 4 positions
-    gc_content_sliding[w](view, rebind[UnsafePointer[Float32, MutAnyOrigin]](buf.unsafe_ptr()))
+    gc_content_sliding[w](view, rebind[Pointer[Float32, MutAnyOrigin]](buf.unsafe_ptr()))
     assert_equal(buf[0], Float32(0.0))  # AAA
     assert_equal(buf[3], Float32(1.0))  # CCC
 
@@ -78,7 +78,7 @@ def test_gc_mixed_window() raises:
     var view = get_view(batch, 0)
     comptime w = 2
     var buf = _alloc_out(5)
-    gc_content_sliding[w](view, rebind[UnsafePointer[Float32, MutAnyOrigin]](buf.unsafe_ptr()))
+    gc_content_sliding[w](view, rebind[Pointer[Float32, MutAnyOrigin]](buf.unsafe_ptr()))
     assert_equal(buf[0], Float32(0.0))   # AA
     assert_equal(buf[1], Float32(0.5))   # AC
     assert_equal(buf[2], Float32(1.0))   # CC
@@ -96,7 +96,7 @@ def test_entropy_constant_base() raises:
     var view = get_view(batch, 0)
     comptime w = 4
     var buf = _alloc_out(1)
-    sequence_entropy_sliding[w](view, rebind[UnsafePointer[Float32, MutAnyOrigin]](buf.unsafe_ptr()))
+    sequence_entropy_sliding[w](view, rebind[Pointer[Float32, MutAnyOrigin]](buf.unsafe_ptr()))
     assert_equal(buf[0], Float32(0.0))
 
 
@@ -106,7 +106,7 @@ def test_entropy_uniform() raises:
     var view = get_view(batch, 0)
     comptime w = 4
     var buf = _alloc_out(1)
-    sequence_entropy_sliding[w](view, rebind[UnsafePointer[Float32, MutAnyOrigin]](buf.unsafe_ptr()))
+    sequence_entropy_sliding[w](view, rebind[Pointer[Float32, MutAnyOrigin]](buf.unsafe_ptr()))
     assert_true(abs(buf[0] - Float32(2.0)) < Float32(0.001))
 
 
@@ -116,7 +116,7 @@ def test_entropy_two_symbols() raises:
     var view = get_view(batch, 0)
     comptime w = 4
     var buf = _alloc_out(1)
-    sequence_entropy_sliding[w](view, rebind[UnsafePointer[Float32, MutAnyOrigin]](buf.unsafe_ptr()))
+    sequence_entropy_sliding[w](view, rebind[Pointer[Float32, MutAnyOrigin]](buf.unsafe_ptr()))
     assert_true(abs(buf[0] - Float32(1.0)) < Float32(0.001))
 
 
@@ -126,7 +126,7 @@ def test_entropy_increases_with_diversity() raises:
     var view = get_view(batch, 0)
     comptime w = 4
     var buf = _alloc_out(view.length - w + 1)  # 4 positions
-    sequence_entropy_sliding[w](view, rebind[UnsafePointer[Float32, MutAnyOrigin]](buf.unsafe_ptr()))
+    sequence_entropy_sliding[w](view, rebind[Pointer[Float32, MutAnyOrigin]](buf.unsafe_ptr()))
     # First window AAAA → 0.0, last window ACGT → 2.0
     assert_equal(buf[0], Float32(0.0))
     assert_true(abs(buf[3] - Float32(2.0)) < Float32(0.001))

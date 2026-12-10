@@ -77,7 +77,7 @@ def _upload_u64(mut device: GenomicsDevice, data: List[UInt64]) raises -> Device
     var hb = device.ctx.enqueue_create_host_buffer[DType.uint64](n)
     var p = hb.unsafe_ptr()
     for i in range(n):
-        p[i] = data[i]
+        p[unsafe_offset=i] = data[i]
     var db = device.ctx.enqueue_create_buffer[DType.uint64](n)
     device.ctx.enqueue_copy(dst_buf=db, src_buf=hb)
     return db^
@@ -226,7 +226,7 @@ def test_kmer_gpu_parity() raises:
             for _ in range(nk):
                 kb.append(0)
                 vb.append(False)
-            _ = extract_kmers[K](view, rebind[UnsafePointer[UInt64, MutAnyOrigin]](kb.unsafe_ptr()), rebind[UnsafePointer[Bool, MutAnyOrigin]](vb.unsafe_ptr()), canonical=True)
+            _ = extract_kmers[K](view, rebind[Pointer[UInt64, MutAnyOrigin]](kb.unsafe_ptr()), rebind[Pointer[Bool, MutAnyOrigin]](vb.unsafe_ptr()), canonical=True)
             cpu_kmers.append(kb^)
             cpu_valid.append(vb^)
 
@@ -367,8 +367,8 @@ def test_sliding_window_gpu_parity() raises:
             for _ in range(n_out):
                 gbuf.append(0.0)
                 ebuf.append(0.0)
-            gc_content_sliding[WIN](view, rebind[UnsafePointer[Float32, MutAnyOrigin]](gbuf.unsafe_ptr()))
-            sequence_entropy_sliding[WIN](view, rebind[UnsafePointer[Float32, MutAnyOrigin]](ebuf.unsafe_ptr()))
+            gc_content_sliding[WIN](view, rebind[Pointer[Float32, MutAnyOrigin]](gbuf.unsafe_ptr()))
+            sequence_entropy_sliding[WIN](view, rebind[Pointer[Float32, MutAnyOrigin]](ebuf.unsafe_ptr()))
             cpu_gc.append(gbuf^)
             cpu_en.append(ebuf^)
 

@@ -53,7 +53,7 @@ def gc_content_kernel[window: Int, LT: TensorLayout](
     # Shared prefix array: prefix[i] = sum of GC flags for bases [word_off*32, word_off*32+i)
     # Size: seq_len + 1  (capped in practice by launching blocks for reasonable seq lengths)
     var prefix = stack_allocation[DType.int32,
-        address_space=AddressSpace.SHARED](row_major[4096]())
+        address_space=AddressSpace.shared](row_major[4096]())
 
     var tid = Int(thread_idx.x)
     var stride = Int(block_dim.x)

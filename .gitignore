@@ -17,3 +17,4 @@ tests/fixtures/*.fasta
 
 CLAUDE.md
 
+*.mojoc

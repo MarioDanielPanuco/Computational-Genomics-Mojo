@@ -14,17 +14,17 @@ def bench_encoding_overhead(n_seqs: Int, seq_len: Int) raises:
     var bench = Bench(BenchConfig(max_iters=200))
 
     @always_inline
-    def encode_bench(mut b: Bencher) capturing raises:
-        @parameter
+    def encode_bench(mut b: Bencher) raises {imm n_seqs, imm seq_len, imm seqs}:
         @always_inline
-        def run():
+        def run() {imm n_seqs, imm seq_len, imm seqs}:
             var batch = SequenceBatch(capacity=n_seqs)
             for i in range(n_seqs):
                 batch.add_sequence(Span(seqs[i]), seq_len)
-        b.iter[run]()
+        b.iter(run)
 
     var total_bases = n_seqs * seq_len
-    bench.bench_function[encode_bench](
+    bench.bench_function(
+        encode_bench,
         BenchId("encode_n" + String(n_seqs) + "_len" + String(seq_len)),
         [ThroughputMeasure(BenchMetric.bytes, total_bases)],
     )
