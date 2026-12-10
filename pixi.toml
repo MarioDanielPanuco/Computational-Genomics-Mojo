@@ -23,6 +23,16 @@ bench-align  = "mojo run benchmarks/bench_alignment.mojo"
 bench-memory = "mojo run benchmarks/bench_memory.mojo"
 build        = "mojo package genomics -o genomics.mojopkg"
 
+# --- remote GPU (Lambda) -----------------------------------------------------
+# Run these from THIS machine. `lambda` is the Host alias in ~/.ssh/config; the
+# remote checkout lives at ~/genomics (see scripts/bootstrap-remote.sh).
+#
+# remote-sync resets tracked files on the remote -- the instance is cattle, and
+# edits are expected to flow one way (commit here, pull there).
+remote-sync  = "ssh lambda 'cd ~/genomics && git fetch --all && git checkout -- . && git pull --ff-only && pixi install --locked'"
+remote-check = "ssh lambda 'cd ~/genomics && nvidia-smi --query-gpu=name,compute_cap --format=csv && pixi run test-gpu'"
+pull-bench   = "rsync -avz --progress lambda:~/genomics/benchmarks/results/ benchmarks/results/"
+
 [feature.dev.dependencies]
 python = ">=3.11"
 
