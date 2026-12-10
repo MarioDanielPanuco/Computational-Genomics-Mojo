@@ -18,6 +18,9 @@ jobs:
           pixi-version: latest
           cache: true
 
+      - name: Fetch genome fixtures
+        run: cd tests/fixtures && bash download.sh
+
       - name: Run tests
         run: pixi run test
 
