@@ -1,6 +1,7 @@
 # GPU Layer Audit
 
-_Status: all launch-wrapped GPU kernels fixed and CPU-parity-validated. Last updated 2026-07-11._
+_Status: all launch-wrapped GPU kernels fixed and CPU-parity-validated, plus a new GPU BiWFA
+(cost + CIGAR traceback) kernel validated on hardware. Last updated 2026-07-11._
 
 ## Why this exists
 
@@ -27,6 +28,7 @@ CPU-vs-GPU parity test.**
 | `align_gpu.mojo` — WFA | ✅ | ✅ subs + indels | — | only the API pattern was broken (no logic bug); gap-affine costs correct — the more robust GPU aligner |
 | `sliding_window_gpu.mojo` — GC content | ✅ | ✅ | — | fixed API pattern + k-mer-style output OOB; parity-validated |
 | `sliding_window_gpu.mojo` — entropy | ✅ | ✅ | — | same fixes; per-thread histogram + log2 match CPU within tol |
+| `biwfa_gpu.mojo` — BiWFA (cost + CIGAR) | ✅ | ✅ cost + CIGAR | — | new kernel (`docs/BIWFA_GPU_SPEC.md`); O(s) meet-in-the-middle traceback, one block/pair; validated on subs + indels + gap-straddle |
 
 ## Recurring bug pattern (from the k-mer path)
 
@@ -72,6 +74,36 @@ striped across the band, but the left / horizontal-gap predecessor `H[curr_row, 
 alignments can be undercounted. A correct fix processes anti-diagonals (constant `qi+ri`) instead
 of rows.
 
+## BiWFA result (new kernel)
+
+`genomics/gpu/biwfa_gpu.mojo` implements BiWFA on the GPU per `docs/BIWFA_GPU_SPEC.md`:
+optimal gap-affine **cost and full CIGAR** in O(s) wavefront memory, one thread-block per pair.
+Validated on the RTX 5080 across three parity tests (`tests/test_gpu_parity.mojo`):
+
+- **Cost** matches `wfa_affine_cpu` on 64 pairs (150 bp) of substitutions and indels.
+- **CIGAR validity** (48 pairs): each emitted CIGAR *re-scores* to the CPU optimum and consumes
+  exactly the query/ref lengths — compared by score, never by string, since optima can tie.
+- **Gap-straddle** cases (interior gaps whose balanced midpoint lands mid-gap) exercise the
+  O(s²) base-case fallback, mirroring the CPU `test_biwfa_gap_straddling`.
+
+Design/parallelization: the hot NEXT+EXTEND advance is thread-parallel over diagonals (the
+correct scheme, *not* the banded-SW row-parallel one); meet detection, the divide-and-conquer
+work stack, and CIGAR emission are thread-0-serial to contain divergence. Forward+reverse
+wavefronts and the O(s²) base history share one unioned shared arena (~40 KB at `max_error=50`).
+
+Two bugs surfaced only on the first real launches (again confirming "presumed broken until a
+passing parity test"): (1) `_decode_base` was fed `word_off + base_off` — a word offset added to
+a base offset — so every windowed access read out of bounds (the offset must go on the base
+position, `_decode_base(seq, word_off, base_off + pos)`); (2) the base-case traceback recomputed
+`M_pre` from the recurrence, which has no source at the score-0 origin cell, yielding a `NEG_INF`
+sentinel and a runaway `=` emission — the origin's pre-extend row is 0 by definition.
+
+**Limits** (documented tunables, spec §12): gap-straddle windows whose fallback cost exceeds
+`BIWFA_BASE_MAX_COST` (36), or alignments longer than `BIWFA_MAX_OPS` (4096), yield
+`out_cost = -2` (distinct from `-1` = cost exceeds `max_error`). Removing the O(s²) fallback via a
+fused I-I/D-D gap meet is Phase-3 work. Correctness-first: single-thread traceback, per-node
+re-clear — throughput is un-tuned.
+
 ## Remaining work
 
 - [x] Fix `device.mojo` helpers; validate the 3 upload helpers (k-mer parity still passes).
@@ -81,6 +113,10 @@ of rows.
 - [x] GC content + entropy: fixed (API pattern + output-sizing OOB) + parity-validated.
 - [x] Promoted parity harnesses to guarded `tests/test_gpu_parity.mojo` (runs on a GPU,
       compile-skips on CI); wired into `pixi run test`.
+- [x] BiWFA GPU kernel (`biwfa_gpu.mojo`): cost + CIGAR, O(s) meet-in-the-middle traceback;
+      3 parity tests added to `tests/test_gpu_parity.mojo` (all pass on the RTX 5080).
+- [ ] Phase 3: fused I-I/D-D gap meet (remove the O(s²) base case), warp-level meet, long-read
+      global-memory wavefronts; benchmark GPU BiWFA throughput.
 - [ ] Refresh README GPU status as each kernel is validated.
 
 ## Running the tests
