@@ -21,6 +21,7 @@ test            = { depends-on = ["test-dna", "test-sequence", "test-kmer", "tes
 bench-kmer   = "mojo run benchmarks/bench_kmer.mojo"
 bench-align  = "mojo run benchmarks/bench_alignment.mojo"
 bench-memory = "mojo run benchmarks/bench_memory.mojo"
+bench-gpu    = "mojo run benchmarks/bench_gpu.mojo"  # CPU-vs-GPU table; needs an accelerator
 build        = "mojo precompile genomics -o genomics.mojoc"
 
 # --- remote GPU (Lambda) -----------------------------------------------------
