@@ -225,19 +225,19 @@ def biwfa_affine_kernel[
             out_cigar_len[pair_idx] = rebind[out_cigar_len.ElementType](Int32(0))
         return
 
-    var arena = stack_allocation[DType.int32, address_space=AddressSpace.SHARED](
+    var arena = stack_allocation[DType.int32, address_space=AddressSpace.shared](
         row_major[ARENA]()
     )
-    var op_scratch = stack_allocation[DType.uint8, address_space=AddressSpace.SHARED](
+    var op_scratch = stack_allocation[DType.uint8, address_space=AddressSpace.shared](
         row_major[BIWFA_MAX_OPS]()
     )
-    var wstack = stack_allocation[DType.int32, address_space=AddressSpace.SHARED](
+    var wstack = stack_allocation[DType.int32, address_space=AddressSpace.shared](
         row_major[BIWFA_STACK_CAP * 6]()
     )
-    var ctrl = stack_allocation[DType.int32, address_space=AddressSpace.SHARED](
+    var ctrl = stack_allocation[DType.int32, address_space=AddressSpace.shared](
         row_major[CT_N]()
     )
-    var red = stack_allocation[DType.int32, address_space=AddressSpace.SHARED](
+    var red = stack_allocation[DType.int32, address_space=AddressSpace.shared](
         row_major[BIWFA_BLOCK_SIZE]()
     )
 

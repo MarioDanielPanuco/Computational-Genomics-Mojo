@@ -158,7 +158,7 @@ BENCH_HOST=my-machine ./benchmarks/record.sh
 # Format sources (requires the dev environment)
 pixi run --env dev fmt
 
-# Build an installable package → genomics.mojopkg
+# Build an installable package → genomics.mojoc
 pixi run build
 ```
 

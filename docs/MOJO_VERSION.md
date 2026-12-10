@@ -1,31 +1,64 @@
 # Mojo / MAX version pin — and the 1.0 port
 
-_Last updated 2026-09-07. Verify against the live changelog before acting on the
-diff below; nightly language changes are fast-moving._
+_Last updated 2026-12-10. Verify against the live changelog before acting on the
+diffs below; nightly language changes are fast-moving._
 
 ## What this repo is pinned to
 
-**`main` is pinned to Mojo `1.1.0.dev2026090705` (2026-09-07 nightly)**, merged from the
-`port-to-mojo-1.0` branch on 2026-09-08. All CPU tests and all 7 GPU parity tests (k-mer,
-banded SW, WFA, GC/entropy, BiWFA cost + CIGAR ×2) pass on the RTX 5080. `pixi.lock` pins:
+**Branch `update-mojo-2026-12` pins Mojo `1.3.0.dev2026121017` (2026-12-10 nightly).**
+`pixi.lock` pins:
 
 | Component | Version |
 |---|---|
-| MAX | `26.6.0.dev2026090705` |
-| Mojo compiler | `1.1.0.dev2026090705` |
+| MAX | `26.8.0.dev2026121017` |
+| Mojo compiler | `1.3.0.dev2026121017` |
 
 Confirm locally with:
 
 ```
 LD_LIBRARY_PATH=/usr/lib/wsl/lib pixi run mojo --version
-# Mojo 1.1.0.dev2026090705 (6930d976)
+# Mojo 1.3.0.dev2026121017 (07012fe3)
 ```
 
-The previous pin was Mojo `0.26.3.0.dev2026040105` (April 2026; commit `53e1a14` is the last
-0.26.3 state). See "1.x GPU status" below for the compiler bug that delayed the port and the
-1.1 source changes.
+Status on this pin (RTX 5080, WSL2, 2026-12-10): `pixi run test` — 83 CPU tests + 7 GPU
+parity tests, 0 failed; `pixi run build` and all three `bench-*` tasks run.
 
-## 1.x GPU status (read before touching GPU) {#1.0-gpu-status}
+Previous pins: Mojo `1.1.0.dev2026090705` (Sept 2026, `main` up to commit `5a8761c`) and
+`0.26.3.0.dev2026040105` (April 2026; commit `53e1a14`).
+
+## 1.1 → 1.3 source changes (2026-12-10) {#1.3-changes}
+
+Everything the compiler forced, found by bumping the lock and fixing until green:
+
+| Change | 1.1 | 1.3 | Where it hit |
+|---|---|---|---|
+| `UnsafePointer` removed (was a deprecation warning) | `UnsafePointer[T, MutAnyOrigin]` | `Pointer[T, MutAnyOrigin]` — same parameters, pure rename | `cpu/kmer_cpu`, `cpu/sliding_window`, `gpu/kmer_gpu`, tests, `bench_kmer` |
+| `DeviceContext` is parametric (new `target` parameter) | `var ctx: DeviceContext` | `var ctx: DeviceContext[]` (binds the default target); `DeviceContext()` as an expression still infers | `gpu/device.mojo` |
+| `@parameter` closures and the `capturing` effect removed | `def f(mut b: Bencher) capturing raises:` + `@parameter def run():`, passed as `b.iter[run]()` / `bench.bench_function[f](id, …)` | explicit capture list after the effects: `def f(mut b: Bencher) raises {imm x, imm y}:`, passed as runtime args: `b.iter(run)` / `bench.bench_function(f, id, …)` | all three `benchmarks/bench_*.mojo` |
+| `read` convention keyword removed | `read x` | `imm x` | only capture lists here |
+| `mojo package` deprecated; output must end `.mojoc` | `mojo package genomics -o genomics.mojopkg` | `mojo precompile genomics -o genomics.mojoc` | `pixi.toml` `build` task |
+
+Deprecations cleared in the same pass (warnings, not errors, on 1.3): positional pointer
+`p[i]` → `p[unsafe_offset=i]`; `AddressSpace.SHARED` → `AddressSpace.shared`.
+
+**The DeadArgumentElimination crash is fixed upstream:** `docs/superpowers/mojo-dae-repro/dae_min.mojo`
+compiles and prints `260` on 1.3. The `while`+runtime-stride+`len()` shape is no longer
+dangerous; the `for … in range(start, len(m), every)` rewrite in `_mutate` stays (it is
+fine code). The bug report draft no longer needs filing.
+
+**GPU test time:** `pixi run test-gpu` takes **6.6 s wall** (`time`, whole process including
+compile/JIT, one run) on 1.3. `TestSuite` prints `1490.770` for `test_kmer_gpu_parity` in
+that same run, so its bracketed numbers are **milliseconds**, not seconds. The "1026 s /
+budget ~18 min" k-mer figure recorded below for 1.1 was read off that same column and is
+therefore probably 1.03 s — _unverified_, since it was not re-measured on the 1.1 pin.
+
+Remaining warnings: doc-string style lints in `cpu/minimizer.mojo` and two tests, and one
+unused variable in `tests/test_dna.mojo`. `mojo-*` skills: `mojo-syntax` still lists
+`read` and `UnsafePointer` as current — both are gone on 1.3.
+
+## 1.1 GPU status — historical (Sept 2026) {#1.0-gpu-status}
+
+_Superseded by the 1.3 section above; kept for reading older commits._
 
 As of 2026-09-07, on `1.1.0.dev2026090705`: **CPU suite green, `pixi run test-gpu` 7/7 PASS**.
 History and what it took:

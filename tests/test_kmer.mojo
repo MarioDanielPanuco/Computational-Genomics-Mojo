@@ -89,7 +89,7 @@ def test_extract_kmers_count() raises:
         kbuf.append(0)
         vbuf.append(False)
 
-    var count = extract_kmers[4](view, rebind[UnsafePointer[UInt64, MutAnyOrigin]](kbuf.unsafe_ptr()), rebind[UnsafePointer[Bool, MutAnyOrigin]](vbuf.unsafe_ptr()))
+    var count = extract_kmers[4](view, rebind[Pointer[UInt64, MutAnyOrigin]](kbuf.unsafe_ptr()), rebind[Pointer[Bool, MutAnyOrigin]](vbuf.unsafe_ptr()))
     assert_equal(count, 5)
     for i in range(5):
         assert_true(vbuf[i])  # no N bases, all valid
@@ -109,7 +109,7 @@ def test_extract_kmers_with_n() raises:
         kbuf.append(0)
         vbuf.append(False)
 
-    _ = extract_kmers[4](view, rebind[UnsafePointer[UInt64, MutAnyOrigin]](kbuf.unsafe_ptr()), rebind[UnsafePointer[Bool, MutAnyOrigin]](vbuf.unsafe_ptr()))
+    _ = extract_kmers[4](view, rebind[Pointer[UInt64, MutAnyOrigin]](kbuf.unsafe_ptr()), rebind[Pointer[Bool, MutAnyOrigin]](vbuf.unsafe_ptr()))
     # Windows 0-3 and 1-4 include position 2 (N) → invalid
     assert_false(vbuf[0])
     assert_false(vbuf[1])

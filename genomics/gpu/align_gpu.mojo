@@ -104,7 +104,7 @@ def banded_sw_kernel[band: Int, LT: TensorLayout](
 
     # Allocate 3 shared rows for ring-buffer DP (row indices 0/1/2 mod 3)
     var H = stack_allocation[DType.int16,
-        address_space=AddressSpace.SHARED](row_major[3, WIDTH]()).fill(0)
+        address_space=AddressSpace.shared](row_major[3, WIDTH]()).fill(0)
     barrier()
 
     var best_score: Int32 = 0
@@ -151,7 +151,7 @@ def banded_sw_kernel[band: Int, LT: TensorLayout](
     # best_score is thread-local (each thread owns a strided subset of the band),
     # so reduce the per-thread maxima across the block before writing.
     var block_best = stack_allocation[DType.int32,
-        address_space=AddressSpace.SHARED](row_major[ALIGN_BLOCK_SIZE]())
+        address_space=AddressSpace.shared](row_major[ALIGN_BLOCK_SIZE]())
     block_best[tid] = rebind[block_best.ElementType](best_score)
     barrier()
     if tid == 0:
@@ -205,9 +205,9 @@ def wavefront_align_kernel[LT: TensorLayout](
 
     # Shared wavefront: wf[diag_offset] = FRP row index for that diagonal
     var wf = stack_allocation[DType.int32,
-        address_space=AddressSpace.SHARED](row_major[MAX_DIAGS]())
+        address_space=AddressSpace.shared](row_major[MAX_DIAGS]())
     var wf_prev = stack_allocation[DType.int32,
-        address_space=AddressSpace.SHARED](row_major[MAX_DIAGS]())
+        address_space=AddressSpace.shared](row_major[MAX_DIAGS]())
 
     # Initialize: score 0, only diagonal 0 is reachable
     if tid < MAX_DIAGS:
@@ -345,17 +345,17 @@ def wfa_affine_kernel[
 
     # Shared memory circular buffers: flat index = slot * MAX_DIAGS + (d + max_error)
     # M history: M_HIST_SIZE slots; I/D history: IE_HIST_SIZE slots
-    var M_sh = stack_allocation[DType.int32, address_space=AddressSpace.SHARED](
+    var M_sh = stack_allocation[DType.int32, address_space=AddressSpace.shared](
         row_major[M_HIST_SIZE * MAX_DIAGS]()
     )
-    var I_sh = stack_allocation[DType.int32, address_space=AddressSpace.SHARED](
+    var I_sh = stack_allocation[DType.int32, address_space=AddressSpace.shared](
         row_major[IE_HIST_SIZE * MAX_DIAGS]()
     )
-    var D_sh = stack_allocation[DType.int32, address_space=AddressSpace.SHARED](
+    var D_sh = stack_allocation[DType.int32, address_space=AddressSpace.shared](
         row_major[IE_HIST_SIZE * MAX_DIAGS]()
     )
     # found_sh[0] = 0 (not found), or s+1 (found at score s)
-    var found_sh = stack_allocation[DType.int32, address_space=AddressSpace.SHARED](
+    var found_sh = stack_allocation[DType.int32, address_space=AddressSpace.shared](
         row_major[1]()
     )
 

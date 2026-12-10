@@ -31,7 +31,7 @@ def _count_gc_in_word(word: UInt64) -> Int:
 
 def gc_content_sliding[window: Int](
     view: SequenceView,
-    result: UnsafePointer[Float32, MutAnyOrigin],
+    result: Pointer[Float32, MutAnyOrigin],
 ):
     """Compute per-position GC fraction in a sliding window of size `window`.
 
@@ -66,7 +66,7 @@ def gc_content_sliding[window: Int](
     var inv_window = Float32(1.0) / Float32(window)
     for i in range(n_out):
         var gc = prefix[i + window] - prefix[i]
-        result[i] = Float32(gc) * inv_window
+        result[unsafe_offset=i] = Float32(gc) * inv_window
 
 
 # ===----------------------------------------------------------------------=== #
@@ -75,7 +75,7 @@ def gc_content_sliding[window: Int](
 
 def sequence_entropy_sliding[window: Int](
     view: SequenceView,
-    result: UnsafePointer[Float32, MutAnyOrigin],
+    result: Pointer[Float32, MutAnyOrigin],
 ):
     """Compute Shannon entropy (bits) of the base distribution in each window.
 
@@ -112,7 +112,7 @@ def sequence_entropy_sliding[window: Int](
                 h -= p * log2(p)
         return h
 
-    result[0] = compute_entropy(freq, valid_bases)
+    result[unsafe_offset=0] = compute_entropy(freq, valid_bases)
 
     # Slide: add incoming base, remove outgoing base
     for i in range(1, n_out):
@@ -130,7 +130,7 @@ def sequence_entropy_sliding[window: Int](
             freq[b] += 1
             valid_bases += 1
 
-        result[i] = compute_entropy(freq, valid_bases)
+        result[unsafe_offset=i] = compute_entropy(freq, valid_bases)
 
 
 # ===----------------------------------------------------------------------=== #

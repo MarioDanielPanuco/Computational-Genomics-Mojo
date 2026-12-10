@@ -28,18 +28,18 @@ comptime KMER_BLOCK_SIZE: Int = 256
 
 @always_inline
 def _extract_base_from_packed(
-    packed_ptr: UnsafePointer[UInt64, MutAnyOrigin],
+    packed_ptr: Pointer[UInt64, MutAnyOrigin],
     pos: Int,
 ) -> UInt8:
     var word_idx = pos // BASES_PER_WORD
     var bit_pos = pos % BASES_PER_WORD
     var shift = 62 - bit_pos * BASE_BITS
-    return UInt8((packed_ptr[word_idx] >> UInt64(shift)) & 3)
+    return UInt8((packed_ptr[unsafe_offset=word_idx] >> UInt64(shift)) & 3)
 
 
 @always_inline
 def _compute_kmer_bits[k: Int](
-    packed_ptr: UnsafePointer[UInt64, MutAnyOrigin],
+    packed_ptr: Pointer[UInt64, MutAnyOrigin],
     start: Int,
 ) -> UInt64:
     """Build a k-mer by reading k consecutive bases from a packed array."""
@@ -53,7 +53,7 @@ def _compute_kmer_bits[k: Int](
 
 @always_inline
 def _has_n_in_range(
-    nmask_ptr: UnsafePointer[UInt64, MutAnyOrigin],
+    nmask_ptr: Pointer[UInt64, MutAnyOrigin],
     start: Int,
     length: Int,
 ) -> Bool:
@@ -62,7 +62,7 @@ def _has_n_in_range(
         var pos = start + i
         var word_idx = pos // BASES_PER_WORD
         var bit_pos = pos % BASES_PER_WORD
-        if (nmask_ptr[word_idx] >> UInt64(bit_pos)) & 1 == 1:
+        if (nmask_ptr[unsafe_offset=word_idx] >> UInt64(bit_pos)) & 1 == 1:
             return True
     return False
 

@@ -21,7 +21,7 @@ test            = { depends-on = ["test-dna", "test-sequence", "test-kmer", "tes
 bench-kmer   = "mojo run benchmarks/bench_kmer.mojo"
 bench-align  = "mojo run benchmarks/bench_alignment.mojo"
 bench-memory = "mojo run benchmarks/bench_memory.mojo"
-build        = "mojo package genomics -o genomics.mojopkg"
+build        = "mojo precompile genomics -o genomics.mojoc"
 
 # --- remote GPU (Lambda) -----------------------------------------------------
 # Run these from THIS machine. `lambda` is the Host alias in ~/.ssh/config; the

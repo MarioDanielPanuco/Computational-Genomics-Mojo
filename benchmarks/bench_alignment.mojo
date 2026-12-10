@@ -39,18 +39,18 @@ def bench_sw_cpu[band: Int](n_pairs: Int, seq_len: Int) raises:
     var bench = Bench(BenchConfig(max_iters=100))
 
     @always_inline
-    def sw_bench(mut b: Bencher) capturing raises:
-        @parameter
+    def sw_bench(mut b: Bencher) raises {imm n_pairs, imm queries, imm refs, imm cfg}:
         @always_inline
-        def run():
+        def run() {imm n_pairs, imm queries, imm refs, imm cfg}:
             for i in range(min(n_pairs, queries.count)):
                 var q = get_view(queries, i)
                 var r = get_view(refs, i)
                 _ = smith_waterman_banded(q, r, cfg)
-        b.iter[run]()
+        b.iter(run)
 
     var total_cells = n_pairs * seq_len * (2 * band + 1)
-    bench.bench_function[sw_bench](
+    bench.bench_function(
+        sw_bench,
         BenchId("sw_cpu_band" + String(band) + "_len" + String(seq_len) + "_n" + String(n_pairs)),
         [ThroughputMeasure(BenchMetric.elements, total_cells)],
     )
@@ -89,17 +89,17 @@ def bench_nw_vs_sw() raises:
     var bench = Bench(BenchConfig(max_iters=100))
 
     @always_inline
-    def nw_bench(mut b: Bencher) capturing raises:
-        @parameter
+    def nw_bench(mut b: Bencher) raises {imm n, imm queries, imm refs, imm cfg}:
         @always_inline
-        def run():
+        def run() {imm n, imm queries, imm refs, imm cfg}:
             for i in range(min(n, queries.count)):
                 var q = get_view(queries, i)
                 var r = get_view(refs, i)
                 _ = needleman_wunsch_banded(q, r, cfg)
-        b.iter[run]()
+        b.iter(run)
 
-    bench.bench_function[nw_bench](
+    bench.bench_function(
+        nw_bench,
         BenchId("nw_cpu_band32_len300_n200"),
         [ThroughputMeasure(BenchMetric.elements, n * seq_len * 65)],
     )
@@ -122,17 +122,17 @@ def bench_wfa_cpu[max_error: Int](n_pairs: Int, seq_len: Int) raises:
     var bench = Bench(BenchConfig(max_iters=50))
 
     @always_inline
-    def wfa_bench(mut b: Bencher) capturing raises:
-        @parameter
+    def wfa_bench(mut b: Bencher) raises {imm n_pairs, imm queries, imm refs, imm cfg}:
         @always_inline
-        def run():
+        def run() {imm n_pairs, imm queries, imm refs, imm cfg}:
             for i in range(min(n_pairs, queries.count)):
                 var q = get_view(queries, i)
                 var r = get_view(refs, i)
                 _ = wfa_affine_cpu(q, r, cfg)
-        b.iter[run]()
+        b.iter(run)
 
-    bench.bench_function[wfa_bench](
+    bench.bench_function(
+        wfa_bench,
         BenchId("wfa_cpu_maxerr" + String(max_error) + "_len" + String(seq_len) + "_n" + String(n_pairs)),
         [ThroughputMeasure(BenchMetric.elements, n_pairs * seq_len)],
     )
@@ -172,17 +172,17 @@ def bench_biwfa_cpu[max_error: Int](n_pairs: Int, seq_len: Int) raises:
     var bench = Bench(BenchConfig(max_iters=20))
 
     @always_inline
-    def biwfa_bench(mut b: Bencher) capturing raises:
-        @parameter
+    def biwfa_bench(mut b: Bencher) raises {imm n_pairs, imm queries, imm refs, imm cfg}:
         @always_inline
-        def run():
+        def run() {imm n_pairs, imm queries, imm refs, imm cfg}:
             for i in range(min(n_pairs, queries.count)):
                 var q = get_view(queries, i)
                 var r = get_view(refs, i)
                 _ = biwfa_affine_cpu(q, r, cfg)
-        b.iter[run]()
+        b.iter(run)
 
-    bench.bench_function[biwfa_bench](
+    bench.bench_function(
+        biwfa_bench,
         BenchId("biwfa_cpu_maxerr" + String(max_error) + "_len" + String(seq_len) + "_n" + String(n_pairs)),
         [ThroughputMeasure(BenchMetric.elements, n_pairs * seq_len)],
     )
@@ -202,17 +202,17 @@ def bench_cigar_cpu[max_error: Int](n_pairs: Int, seq_len: Int) raises:
     var bench = Bench(BenchConfig(max_iters=20))
 
     @always_inline
-    def cigar_bench(mut b: Bencher) capturing raises:
-        @parameter
+    def cigar_bench(mut b: Bencher) raises {imm n_pairs, imm queries, imm refs, imm cfg}:
         @always_inline
-        def run():
+        def run() {imm n_pairs, imm queries, imm refs, imm cfg}:
             for i in range(min(n_pairs, queries.count)):
                 var q = get_view(queries, i)
                 var r = get_view(refs, i)
                 _ = wfa_affine_cigar_cpu(q, r, cfg)
-        b.iter[run]()
+        b.iter(run)
 
-    bench.bench_function[cigar_bench](
+    bench.bench_function(
+        cigar_bench,
         BenchId("wfacigar_cpu_maxerr" + String(max_error) + "_len" + String(seq_len) + "_n" + String(n_pairs)),
         [ThroughputMeasure(BenchMetric.elements, n_pairs * seq_len)],
     )

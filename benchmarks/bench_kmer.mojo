@@ -27,18 +27,16 @@ def bench_kmer_scaling_cpu() raises:
     """Sweep over k values and batch sizes; report CPU throughput."""
     var seq_len = 150
 
-    @parameter
-    def run_one[k: Int](n_seqs: Int) raises:
+    def run_one[k: Int](n_seqs: Int) raises {imm seq_len}:
         var batch = build_batch(n_seqs, seq_len)
         var total_bases = batch.total_bases()
 
         var bench = Bench(BenchConfig(max_iters=100))
 
         @always_inline
-        def kmer_bench(mut b: Bencher) capturing raises:
-            @parameter
+        def kmer_bench(mut b: Bencher) raises {imm batch}:
             @always_inline
-            def run():
+            def run() {imm batch}:
                 var total_kmers = 0
                 for seq_idx in range(batch.count):
                     var view = get_view(batch, seq_idx)
@@ -51,12 +49,13 @@ def bench_kmer_scaling_cpu() raises:
                             vbuf.append(False)
                         total_kmers += extract_kmers[k](
                             view,
-                            rebind[UnsafePointer[UInt64, MutAnyOrigin]](kbuf.unsafe_ptr()),
-                            rebind[UnsafePointer[Bool, MutAnyOrigin]](vbuf.unsafe_ptr()),
+                            rebind[Pointer[UInt64, MutAnyOrigin]](kbuf.unsafe_ptr()),
+                            rebind[Pointer[Bool, MutAnyOrigin]](vbuf.unsafe_ptr()),
                         )
-            b.iter[run]()
+            b.iter(run)
 
-        bench.bench_function[kmer_bench](
+        bench.bench_function(
+            kmer_bench,
             BenchId("kmer_k" + String(k) + "_n" + String(n_seqs)),
             [ThroughputMeasure(BenchMetric.bytes, total_bases)],
         )
@@ -77,21 +76,20 @@ def bench_kmer_frequency_table() raises:
     """Benchmark k-mer frequency table construction over varying batch sizes."""
     var seq_len = 150
 
-    @parameter
-    def run_one[k: Int](n_seqs: Int) raises:
+    def run_one[k: Int](n_seqs: Int) raises {imm seq_len}:
         var batch = build_batch(n_seqs, seq_len)
         var total_bases = batch.total_bases()
         var bench = Bench(BenchConfig(max_iters=50))
 
         @always_inline
-        def freq_bench(mut b: Bencher) capturing raises:
-            @parameter
+        def freq_bench(mut b: Bencher) raises {imm batch}:
             @always_inline
-            def run():
+            def run() {imm batch}:
                 _ = kmer_frequencies[k](batch)
-            b.iter[run]()
+            b.iter(run)
 
-        bench.bench_function[freq_bench](
+        bench.bench_function(
+            freq_bench,
             BenchId("kmer_freq_k" + String(k) + "_n" + String(n_seqs)),
             [ThroughputMeasure(BenchMetric.bytes, total_bases)],
         )
