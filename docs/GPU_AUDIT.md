@@ -55,7 +55,8 @@ Any kernel that has never been instantiated is likely to hit these:
 ## k-mer result
 
 - Parity: identical to `extract_kmers[k]` across a 3-sequence batch including an N window.
-- Throughput (5000 × 150 bp, one RTX 5080): CPU 0.23 Gbases/s → GPU **18.1 Gbases/s**,
+- Throughput (5000 × 150 bp, one RTX 5080, July 2026; current table in README
+  "CPU reference vs GPU kernel"): CPU 0.23 Gbases/s → GPU **18.1 Gbases/s**,
   **~80× kernel-only**. Excludes host↔device transfer, which is memory-bound and likely
   dominates end-to-end; only a data-resident pipeline realizes the kernel number.
 
@@ -103,6 +104,15 @@ sentinel and a runaway `=` emission — the origin's pre-extend row is 0 by defi
 `out_cost = -2` (distinct from `-1` = cost exceeds `max_error`). Removing the O(s²) fallback via a
 fused I-I/D-D gap meet is Phase-3 work. Correctness-first: single-thread traceback, per-node
 re-clear — throughput is un-tuned.
+
+## Open: WFA cost kernel is racy at scale (found 2026-12-10)
+
+`benchmarks/bench_gpu.mojo` runs `launch_wfa_affine[50, 4, 6, 2]` on 4096 pairs × 150 bp
+(substitution every 25 bp; odd pairs also carry a 2-base deletion). The kernel returns `-1` for
+48–65 pairs per run where `wfa_affine_cpu` and `biwfa_affine_cpu` agree on cost 24 or 34; the
+count and the affected indices vary between runs, i.e. a data race, not a logic error. At 64 and
+128 pairs the same generator gives 0 mismatches, which is why `test_wfa_gpu_parity` (64 pairs)
+passes. `biwfa_gpu` is exact (0/4096) on the identical input. Not yet root-caused.
 
 ## Remaining work
 
