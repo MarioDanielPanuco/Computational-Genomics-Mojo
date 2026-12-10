@@ -5,7 +5,7 @@ diffs below; nightly language changes are fast-moving._
 
 ## What this repo is pinned to
 
-**Branch `update-mojo-2026-12` pins Mojo `1.3.0.dev2026121017` (2026-12-10 nightly).**
+**`main` is pinned to Mojo `1.3.0.dev2026121017` (2026-12-10 nightly)**, merged 2026-12-10.
 `pixi.lock` pins:
 
 | Component | Version |
@@ -23,7 +23,7 @@ LD_LIBRARY_PATH=/usr/lib/wsl/lib pixi run mojo --version
 Status on this pin (RTX 5080, WSL2, 2026-12-10): `pixi run test` — 83 CPU tests + 7 GPU
 parity tests, 0 failed; `pixi run build` and all three `bench-*` tasks run.
 
-Previous pins: Mojo `1.1.0.dev2026090705` (Sept 2026, `main` up to commit `5a8761c`) and
+Previous pins: Mojo `1.1.0.dev2026090705` (Sept 2026, up to commit `5a8761c`) and
 `0.26.3.0.dev2026040105` (April 2026; commit `53e1a14`).
 
 ## 1.1 → 1.3 source changes (2026-12-10) {#1.3-changes}
